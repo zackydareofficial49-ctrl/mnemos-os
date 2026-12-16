@@ -22,7 +22,7 @@ const CATEGORIES: Array<{ id: 'all' | MemoryCategory; label: string }> = [
   { id: 'decision', label: 'Decisions' },
   { id: 'commitment', label: 'Commitments' },
   { id: 'reflection', label: 'Reflections' },
-  { id: 'backlog', label: 'Deep Backlog' },
+  { id: 'backlog', label: 'Backlog' },
 ];
 
 export function VaultView({
@@ -63,45 +63,52 @@ export function VaultView({
     <div>
       <div className="page-header">
         <div>
-          <p className="page-eyebrow">Encrypted Local Archive · Semantic Index</p>
-          <h1 className="page-title">Memory Vault</h1>
-          <p className="page-subtitle">
-            Search across conversations, ideas, decisions, and your filtered ambient backlog — all
-            indexed and encrypted on your device.
+          <p className="eyebrow">Encrypted Local Archive</p>
+          <h1 className="large-title">Memory Vault</h1>
+          <p className="page-lead">
+            Instant semantic search across conversations, ideas, decisions, and your filtered
+            backlog.
           </p>
         </div>
       </div>
 
-      {/* Search & Category Filter */}
+      {/* Spotlight-style Search Field */}
       <div style={{ position: 'relative', marginBottom: 14 }}>
         <Search
-          size={16}
+          size={17}
           style={{
             position: 'absolute',
-            left: 14,
+            left: 15,
             top: '50%',
             transform: 'translateY(-50%)',
-            color: 'var(--ink-muted)',
+            color: 'var(--label-tertiary)',
           }}
         />
         <input
           id="vault-semantic-search"
           className="input"
-          style={{ paddingLeft: 40 }}
-          placeholder="Semantic search — e.g. 'API pricing', 'minimalist interiors', 'promise to Chidi'..."
+          style={{
+            paddingLeft: 42,
+            height: 44,
+            borderRadius: 14,
+            background: 'var(--bg-elevated)',
+            boxShadow: 'var(--shadow-card)',
+          }}
+          placeholder="Search memories — e.g. 'API pricing', 'minimalist interiors', 'promise to Chidi'…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
       </div>
 
-      <div className="filter-row" role="tablist" aria-label="Filter memories by category">
+      {/* Apple Segmented Filter */}
+      <div className="segmented-bar" role="tablist" aria-label="Filter memories by category">
         {CATEGORIES.map((cat) => (
           <button
             key={cat.id}
             type="button"
             role="tab"
             aria-selected={category === cat.id}
-            className={`filter-pill ${category === cat.id ? 'active' : ''}`}
+            className={`segmented-btn ${category === cat.id ? 'active' : ''}`}
             onClick={() => setCategory(cat.id)}
           >
             {cat.label}
@@ -109,36 +116,24 @@ export function VaultView({
         ))}
       </div>
 
-      {/* Split Master-Detail Vault */}
-      <div className="today-grid">
-        <section className="surface-card" style={{ padding: '10px 18px' }}>
+      <div className="split-main">
+        <section className="apple-card" style={{ padding: '12px 14px' }}>
           {filtered.length === 0 ? (
-            <p style={{ padding: '18px 6px', color: 'var(--ink-secondary)', fontSize: 14 }}>
+            <p style={{ padding: '18px 10px', color: 'var(--label-secondary)', fontSize: 14.5 }}>
               No memories match this filter or search query.
             </p>
           ) : (
-            <div className="timeline-list">
+            <div>
               {filtered.map(({ memory, score }) => {
                 const isSelected = selectedMemory?.id === memory.id;
                 return (
                   <button
                     key={memory.id}
                     type="button"
+                    className={`vault-row ${isSelected ? 'selected' : ''}`}
                     onClick={() => {
                       onClearFocus();
                       setSelectedId(memory.id);
-                    }}
-                    style={{
-                      display: 'block',
-                      width: '100%',
-                      textAlign: 'left',
-                      border: 'none',
-                      borderBottom: '1px solid var(--border-hairline)',
-                      background: isSelected ? 'var(--bg-subtle)' : 'transparent',
-                      borderRadius: isSelected ? 10 : 0,
-                      padding: '14px 12px',
-                      margin: '2px 0',
-                      transition: 'background 150ms ease',
                     }}
                   >
                     <div
@@ -147,30 +142,37 @@ export function VaultView({
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: 8,
-                        marginBottom: 4,
+                        marginBottom: 5,
                       }}
                     >
                       <span
                         style={{
-                          fontFamily: 'var(--font-mono)',
-                          fontSize: 11.5,
-                          color: 'var(--ink-muted)',
+                          fontSize: 12,
+                          fontWeight: 600,
+                          fontVariantNumeric: 'tabular-nums',
+                          color: 'var(--label-tertiary)',
                         }}
                       >
                         {memory.dateKey} · {memory.timeLabel}
-                        {query.trim() && ` · match ${Math.round(score * 100)}%`}
+                        {query.trim() && ` · ${Math.round(score * 100)}% match`}
                       </span>
-                      <span className={`category-tag cat-${memory.category}`}>
-                        {memory.category}
-                      </span>
+                      <span className={`cat-badge cat-${memory.category}`}>{memory.category}</span>
                     </div>
-                    <div style={{ fontWeight: 600, fontSize: 14.5, marginBottom: 4 }}>
+                    <div
+                      style={{
+                        fontWeight: 650,
+                        fontSize: 15,
+                        letterSpacing: '-0.015em',
+                        marginBottom: 4,
+                        color: 'var(--label-primary)',
+                      }}
+                    >
                       {memory.title}
                     </div>
                     <div
                       style={{
-                        fontSize: 13,
-                        color: 'var(--ink-secondary)',
+                        fontSize: 13.5,
+                        color: 'var(--label-secondary)',
                         display: '-webkit-box',
                         WebkitLineClamp: 2,
                         WebkitBoxOrient: 'vertical',
@@ -186,85 +188,67 @@ export function VaultView({
           )}
         </section>
 
-        {/* Inspector Drawer */}
-        <aside className="surface-card">
+        {/* macOS-style Inspector Card */}
+        <aside className="apple-card">
           {!selectedMemory ? (
-            <p style={{ color: 'var(--ink-secondary)', fontSize: 14 }}>
-              Select a memory to inspect its full encrypted transcript, tags, and export actions.
+            <p style={{ color: 'var(--label-secondary)', fontSize: 14.5 }}>
+              Select a memory to inspect its full transcript and export options.
             </p>
           ) : (
             <div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 8,
-                  marginBottom: 8,
-                }}
-              >
-                <span className={`category-tag cat-${selectedMemory.category}`}>
+              <div className="moment-top" style={{ marginBottom: 12 }}>
+                <span className={`cat-badge cat-${selectedMemory.category}`}>
                   {selectedMemory.category}
                 </span>
-                <span
-                  style={{
-                    fontFamily: 'var(--font-mono)',
-                    fontSize: 11.5,
-                    color: 'var(--ink-muted)',
-                  }}
-                >
+                <span className="time-pill">
                   {selectedMemory.dateKey} · {selectedMemory.timeLabel}
                 </span>
               </div>
 
-              <h2 className="section-heading" style={{ fontSize: 22, marginBottom: 8 }}>
+              <h2 className="title-2" style={{ marginBottom: 8 }}>
                 {selectedMemory.title}
               </h2>
 
-              <p style={{ fontSize: 14, color: 'var(--ink-secondary)', marginTop: 0 }}>
+              <p style={{ fontSize: 14.5, color: 'var(--label-secondary)', marginTop: 0 }}>
                 {selectedMemory.summary}
               </p>
 
-              <div className="moment-meta-row" style={{ marginBottom: 14 }}>
+              <div className="moment-footer" style={{ marginBottom: 14 }}>
                 {selectedMemory.speakers.map((s) => (
-                  <span key={s} className="tag-chip">
+                  <span key={s} className="meta-chip">
                     {s}
                   </span>
                 ))}
                 {selectedMemory.tags.map((t) => (
-                  <span key={t} className="tag-chip">
+                  <span key={t} className="meta-chip">
                     #{t}
                   </span>
                 ))}
               </div>
 
               {selectedMemory.redactions.length > 0 && (
-                <div
-                  className="vault-status-pill"
-                  style={{ marginBottom: 14, justifyContent: 'flex-start' }}
-                >
+                <div className="encryption-badge" style={{ marginBottom: 14 }}>
                   <ShieldCheck size={15} />
-                  {selectedMemory.redactions.length} sensitive item(s) automatically redacted before
-                  storage.
+                  {selectedMemory.redactions.length} sensitive item(s) redacted locally.
                 </div>
               )}
 
-              <div className="transcript-drawer">
-                <div className="transcript-drawer-label">Raw Local Transcript</div>
+              <div className="transcript-box">
+                <div className="transcript-heading">Encrypted Local Transcript</div>
                 {selectedMemory.rawTranscript}
               </div>
 
               {selectedMemory.deepBacklogNotes && (
-                <div className="transcript-drawer">
-                  <div className="transcript-drawer-label">Deep Backlog Context</div>
+                <div className="transcript-box">
+                  <div className="transcript-heading">Deep Backlog Context</div>
                   {selectedMemory.deepBacklogNotes}
                 </div>
               )}
 
-              <div style={{ display: 'flex', gap: 8, marginTop: 16, flexWrap: 'wrap' }}>
+              <div style={{ display: 'flex', gap: 8, marginTop: 18, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-tinted"
                   onClick={() => handleCopyMarkdown(selectedMemory)}
                 >
                   <Copy size={13} /> Copy Obsidian MD

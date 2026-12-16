@@ -61,14 +61,12 @@ export function AmbientCaptureBar({
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const listeningFlagRef = useRef(false);
 
-  // Elapsed timer while listening
   useEffect(() => {
     if (!isListening || isPausedPrivacy) return;
     const timer = window.setInterval(() => setElapsedSec((s) => s + 1), 1000);
     return () => window.clearInterval(timer);
   }, [isListening, isPausedPrivacy]);
 
-  // Draw idle baseline on waveform canvas
   useEffect(() => {
     if (isListening) return;
     const canvas = canvasRef.current;
@@ -76,12 +74,14 @@ export function AmbientCaptureBar({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.fillStyle = 'rgba(138, 130, 119, 0.35)';
-    const bars = 20;
-    const gap = 4.5;
+    ctx.fillStyle = 'rgba(134, 134, 139, 0.38)';
+    const bars = 18;
+    const gap = 4.6;
     for (let i = 0; i < bars; i++) {
-      const h = 3 + ((i * 7) % 5);
-      ctx.fillRect(i * gap, (canvas.height - h) / 2, 2.2, h);
+      const h = 4 + ((i * 5) % 6);
+      ctx.beginPath();
+      ctx.roundRect(i * gap, (canvas.height - h) / 2, 2.4, h, 2);
+      ctx.fill();
     }
   }, [isListening]);
 
@@ -122,14 +122,14 @@ export function AmbientCaptureBar({
   };
 
   const startListening = async () => {
-    if (isPausedPrivacy) {
-      setIsPausedPrivacy(false);
-    }
+    if (isPausedPrivacy) setIsPausedPrivacy(false);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       streamRef.current = stream;
 
-      const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      const AudioCtx =
+        window.AudioContext ||
+        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       const audioCtx = new AudioCtx();
       audioCtxRef.current = audioCtx;
       const source = audioCtx.createMediaStreamSource(stream);
@@ -153,13 +153,15 @@ export function AmbientCaptureBar({
           const ctx = canvas.getContext('2d');
           if (ctx) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            const bars = 20;
-            const gap = 4.5;
+            const bars = 18;
+            const gap = 4.6;
             for (let i = 0; i < bars; i++) {
               const v = dataArray[i % dataArray.length] / 255;
-              const h = Math.max(3, Math.min(canvas.height - 2, v * canvas.height * 1.4));
-              ctx.fillStyle = avg > 0.08 ? '#c84b31' : '#8a8277';
-              ctx.fillRect(i * gap, (canvas.height - h) / 2, 2.3, h);
+              const h = Math.max(3, Math.min(canvas.height - 2, v * canvas.height * 1.45));
+              ctx.fillStyle = avg > 0.08 ? '#FF3B30' : '#0071E3';
+              ctx.beginPath();
+              ctx.roundRect(i * gap, (canvas.height - h) / 2, 2.4, h, 2);
+              ctx.fill();
             }
           }
         }
@@ -167,7 +169,6 @@ export function AmbientCaptureBar({
       };
       renderWave();
 
-      // Start Web Speech API if supported
       const win = window as unknown as {
         SpeechRecognition?: new () => SpeechRecognitionLike;
         webkitSpeechRecognition?: new () => SpeechRecognitionLike;
@@ -183,20 +184,15 @@ export function AmbientCaptureBar({
           let interimChunk = '';
           for (let i = event.resultIndex; i < event.results.length; i++) {
             const res = event.results[i];
-            if (res.isFinal) {
-              finalChunk += res[0].transcript + ' ';
-            } else {
-              interimChunk += res[0].transcript;
-            }
+            if (res.isFinal) finalChunk += res[0].transcript + ' ';
+            else interimChunk += res[0].transcript;
           }
           if (finalChunk.trim()) {
             setLiveBuffer((prev) => `${prev} ${finalChunk.trim()}`.trim());
           }
           setInterimText(interimChunk);
         };
-        rec.onerror = () => {
-          // Gracefully continue with audio VAD monitoring even if speech engine hiccups
-        };
+        rec.onerror = () => {};
         rec.onend = () => {
           if (listeningFlagRef.current) {
             try {
@@ -206,12 +202,12 @@ export function AmbientCaptureBar({
         };
         recognitionRef.current = rec;
         rec.start();
-        onNotify('Ambient listening active — local VAD & transcription running on-device.');
+        onNotify('Recall is listening locally — on-device VAD & transcription active.');
       } else {
-        onNotify('Microphone VAD active. Use Quick Capture or Simulate if your browser lacks Web Speech API.');
+        onNotify('Microphone VAD active. Use Capture to type or simulate a conversation.');
       }
     } catch {
-      onNotify('Microphone permission unavailable in this browser — opening Quick Capture & Simulator.');
+      onNotify('Microphone access unavailable — opening Quick Capture & Simulator.');
       setShowCaptureModal(true);
     }
   };
@@ -251,46 +247,44 @@ export function AmbientCaptureBar({
   };
 
   const togglePrivacyShield = () => {
-    if (!isPausedPrivacy && isListening) {
-      stopListening(false);
-    }
+    if (!isPausedPrivacy && isListening) stopListening(false);
     const next = !isPausedPrivacy;
     setIsPausedPrivacy(next);
     onNotify(
       next
-        ? 'Privacy Shield engaged — microphone hardware disconnected.'
-        : 'Privacy Shield lifted — ready for permission-based listening.'
+        ? 'Privacy Pause on — microphone disconnected.'
+        : 'Privacy Pause off — ready when you are.'
     );
   };
 
   return (
     <>
-      <header className="capture-bar">
-        <div className="capture-bar-inner">
+      <header className="capture-bar-wrap">
+        <div className="capture-glass-pill">
           <div className="capture-left">
             <button
               id="ambient-listen-toggle"
               type="button"
-              className={`listen-btn ${isListening ? 'recording' : ''}`}
+              className={`listen-capsule ${isListening ? 'recording' : ''}`}
               onClick={() => (isListening ? stopListening(true) : startListening())}
             >
-              <span className="listen-indicator" />
+              <span className="live-dot" />
               {isListening ? <MicOff size={15} /> : <Mic size={15} />}
-              {isListening ? `Stop & Save (${formatTimer(elapsedSec)})` : 'Start Ambient Listen'}
+              {isListening ? `Stop · ${formatTimer(elapsedSec)}` : 'Listen'}
             </button>
 
-            <div className="waveform-box" title="Local Voice Activity Detection (VAD)">
-              <canvas ref={canvasRef} width={92} height={22} className="waveform-canvas" />
-              <span className="waveform-meta">
+            <div className="vad-capsule" title="On-device Voice Activity Detection">
+              <canvas ref={canvasRef} width={86} height={20} className="waveform-canvas" />
+              <span className="vad-label">
                 {isPausedPrivacy
-                  ? 'Privacy Shield ON'
+                  ? 'Privacy Pause Active'
                   : isListening
                   ? vadActive
-                    ? 'Speech detected · Local VAD'
-                    : 'Listening quietly · Standby'
+                    ? 'Voice detected · Local'
+                    : 'Listening quietly'
                   : privacy.localOnlyMode
-                  ? 'On-device · AES-256-GCM'
-                  : 'Hybrid BYOK ready'}
+                  ? 'Private · On-Device AES-256'
+                  : 'Hybrid BYOK Ready'}
               </span>
             </div>
           </div>
@@ -301,10 +295,9 @@ export function AmbientCaptureBar({
               type="button"
               className={`btn btn-sm ${isPausedPrivacy ? 'btn-danger' : 'btn-ghost'}`}
               onClick={togglePrivacyShield}
-              title="Instant privacy mute"
             >
               <ShieldOff size={14} />
-              {isPausedPrivacy ? 'Shielded' : 'Privacy Pause'}
+              {isPausedPrivacy ? 'Paused' : 'Pause'}
             </button>
 
             <button
@@ -313,26 +306,27 @@ export function AmbientCaptureBar({
               className="btn btn-sm btn-primary"
               onClick={() => setShowCaptureModal(true)}
             >
-              <Plus size={14} />
-              Capture / Simulate
+              <Plus size={15} />
+              Capture
             </button>
           </div>
         </div>
 
         {(liveBuffer || interimText) && (
-          <div className="live-transcript-strip">
-            <div className="live-transcript-text">
-              <span style={{ color: 'var(--accent-live)', fontWeight: 600, marginRight: 8 }}>
-                LIVE:
+          <div className="live-transcript-banner">
+            <div style={{ fontSize: 13.8, flex: 1 }}>
+              <span style={{ color: 'var(--sys-red)', fontWeight: 700, marginRight: 8 }}>
+                LIVE
               </span>
-              {liveBuffer} <span style={{ color: 'var(--ink-muted)' }}>{interimText}</span>
+              {liveBuffer}{' '}
+              <span style={{ color: 'var(--label-tertiary)' }}>{interimText}</span>
             </div>
             <button
               type="button"
               className="btn btn-sm btn-primary"
               onClick={() => stopListening(true)}
             >
-              Save Memory
+              Save
             </button>
           </div>
         )}
@@ -340,7 +334,7 @@ export function AmbientCaptureBar({
 
       {showCaptureModal && (
         <div
-          className="modal-backdrop"
+          className="sheet-backdrop"
           role="dialog"
           aria-modal="true"
           aria-label="Capture or simulate a conversation"
@@ -348,38 +342,38 @@ export function AmbientCaptureBar({
             if (e.target === e.currentTarget) setShowCaptureModal(false);
           }}
         >
-          <div className="modal-card">
-            <div className="section-row" style={{ marginBottom: 12 }}>
-              <h2 className="section-heading" style={{ margin: 0 }}>
-                Capture Conversation or Voice Note
+          <div className="sheet-card">
+            <div className="section-header" style={{ marginBottom: 10 }}>
+              <h2 className="title-2" style={{ margin: 0 }}>
+                Capture Memory
               </h2>
               <button
                 type="button"
                 className="btn btn-ghost btn-sm"
+                style={{ width: 32, padding: 0 }}
                 onClick={() => setShowCaptureModal(false)}
-                aria-label="Close modal"
+                aria-label="Close"
               >
-                <X size={16} />
+                <X size={17} />
               </button>
             </div>
 
-            <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Transcripts run through Mnemos’s local intelligence engine for automatic PII redaction,
-              noise filtering, summary extraction, and commitment detection.
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+              Everything is redacted, summarized, and encrypted on your device before saving.
             </p>
 
             <div style={{ marginBottom: 18 }}>
-              <span className="field-label">Or run a realistic ambient simulation</span>
+              <span className="field-label">Quick Simulations</span>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
                 {SIMULATED_CONVERSATIONS.map((sim) => (
                   <button
                     key={sim.label}
                     type="button"
-                    className="prompt-chip"
-                    style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                    className="prompt-pill"
+                    style={{ display: 'flex', alignItems: 'center', gap: 9 }}
                     onClick={() => handleSimulate(sim)}
                   >
-                    <Sparkles size={14} style={{ flexShrink: 0, color: 'var(--accent-amber)' }} />
+                    <Sparkles size={15} style={{ flexShrink: 0, color: 'var(--sys-blue)' }} />
                     <span>{sim.label}</span>
                   </button>
                 ))}
@@ -389,26 +383,26 @@ export function AmbientCaptureBar({
             <form onSubmit={handleManualSubmit}>
               <div style={{ marginBottom: 12 }}>
                 <label className="field-label" htmlFor="capture-title-input">
-                  Optional Title
+                  Title (optional)
                 </label>
                 <input
                   id="capture-title-input"
                   className="input"
-                  placeholder="e.g., Architecture sync with team"
+                  placeholder="Design review, walk idea, call notes…"
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
                 />
               </div>
 
-              <div style={{ marginBottom: 16 }}>
+              <div style={{ marginBottom: 18 }}>
                 <label className="field-label" htmlFor="capture-body-input">
-                  Transcript / Spoken Note
+                  Transcript or Voice Note
                 </label>
                 <textarea
                   id="capture-body-input"
                   className="textarea"
                   rows={4}
-                  placeholder="Paste or type a conversation... Tip: Include 'I will...' to test automatic commitment extraction, or an email/PIN to test PII redaction."
+                  placeholder="Write or paste a conversation… Include 'I will…' to auto-extract commitments, or an email/PIN to test PII redaction."
                   value={noteBody}
                   onChange={(e) => setNoteBody(e.target.value)}
                   required
@@ -424,7 +418,7 @@ export function AmbientCaptureBar({
                   Cancel
                 </button>
                 <button id="submit-capture-btn" type="submit" className="btn btn-primary">
-                  Process & Encrypt Locally
+                  Save to Vault
                 </button>
               </div>
             </form>

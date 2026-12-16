@@ -23,7 +23,13 @@ import {
   parseGoogleKeepTakeoutJson,
   syncDirectlyToObsidianFolder,
 } from '@/lib/connectors';
-import { CommitmentItem, ConnectorState, MemoryEntry, PrivacySettings, VaultState } from '@/types/memory';
+import {
+  CommitmentItem,
+  ConnectorState,
+  MemoryEntry,
+  PrivacySettings,
+  VaultState,
+} from '@/types/memory';
 
 interface ConnectorsViewProps {
   vault: VaultState;
@@ -77,14 +83,15 @@ export function ConnectorsView({
     [todayKey, vault.memories, vault.commitments]
   );
 
-  const origin = typeof window !== 'undefined' ? window.location.origin : 'https://mnemos-os.vercel.app';
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'https://mnemos-os.vercel.app';
 
   const mcpClientConfig = useMemo(
     () =>
       JSON.stringify(
         {
           mcpServers: {
-            'mnemos-memory-os': {
+            'recall-memory': {
               url: `${origin}/api/mcp`,
               transport: 'http',
               headers: {
@@ -110,7 +117,7 @@ export function ConnectorsView({
           lastSyncAt: new Date().toISOString(),
         },
       }));
-      onNotify(`Synced ${filesWritten} Markdown notes directly into Obsidian folder "${folderName}".`);
+      onNotify(`Synced ${filesWritten} Markdown notes into Obsidian folder "${folderName}".`);
     } catch (err) {
       onNotify(err instanceof Error ? err.message : 'Folder sync cancelled.');
     }
@@ -118,7 +125,7 @@ export function ConnectorsView({
 
   const handleObsidianZip = async () => {
     await downloadObsidianVaultZip(vault);
-    onNotify('Downloaded complete Obsidian Vault .zip bundle.');
+    onNotify('Downloaded Obsidian Vault .zip bundle.');
   };
 
   const handleKeepFileImport = async (files: FileList | null) => {
@@ -164,7 +171,6 @@ export function ConnectorsView({
             });
           }
         } else {
-          // Markdown / Plaintext note import (also works for Obsidian .md files!)
           const id = `mem-note-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
           const now = new Date();
           importedMemories.push({
@@ -230,9 +236,9 @@ export function ConnectorsView({
         ...prev,
         googleKeep: { ...prev.googleKeep, connected: true, lastSyncAt: new Date().toISOString() },
       }));
-      onNotify('Dispatched daily recap to your Google Apps Script bridge.');
+      onNotify('Sent daily recap to your Google Apps Script bridge.');
     } catch {
-      onNotify('Could not reach Apps Script URL. Verify deployment permissions.');
+      onNotify('Could not reach Apps Script URL.');
     }
   };
 
@@ -251,7 +257,7 @@ export function ConnectorsView({
         body: JSON.stringify({
           apiToken: apiToken.trim(),
           databaseId: databaseId.trim(),
-          title: `Mnemos Daily Review — ${todayKey}`,
+          title: `Recall Daily Review — ${todayKey}`,
           summaryBlocks: blocks,
         }),
       });
@@ -261,7 +267,7 @@ export function ConnectorsView({
           ...prev,
           notion: { ...prev.notion, connected: true, lastSyncAt: new Date().toISOString() },
         }));
-        onNotify('Pushed daily review page directly to Notion!');
+        onNotify('Pushed daily review page directly to Notion.');
       } else {
         onNotify(data.error || 'Notion sync failed.');
       }
@@ -288,9 +294,7 @@ export function ConnectorsView({
           ...prev,
           mcp: { ...prev.mcp, lastBridgeSyncAt: data.syncedAt },
         }));
-        onNotify(
-          `Synced ${data.memoriesCount} memories to live MCP server using your privacy scopes.`
-        );
+        onNotify(`Synced ${data.memoriesCount} memories to live MCP server.`);
       }
     } catch {
       onNotify('Failed to sync snapshot to MCP endpoint.');
@@ -300,7 +304,6 @@ export function ConnectorsView({
   const handleRunMcpTest = async () => {
     setMcpRunning(true);
     try {
-      // Ensure bridge has latest privacy-scoped snapshot first
       await fetch('/api/memories', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -347,44 +350,44 @@ export function ConnectorsView({
 
   const copyText = async (text: string, label: string) => {
     await navigator.clipboard.writeText(text);
-    onNotify(`${label} copied to clipboard.`);
+    onNotify(`${label} copied.`);
   };
 
   return (
     <div>
       <div className="page-header">
         <div>
-          <p className="page-eyebrow">External Memory Layer · Open Ecosystem</p>
-          <h1 className="page-title">Connectors & MCP Hub</h1>
-          <p className="page-subtitle">
-            Own your knowledge across tools. Sync daily reviews into Obsidian, import or send notes
-            with Google Keep, push to Notion & Calendar, or expose privacy-scoped memories to
-            ChatGPT, Claude, and Gemini via MCP.
+          <p className="eyebrow">Open Ecosystem</p>
+          <h1 className="large-title">Connectors</h1>
+          <p className="page-lead">
+            Sync daily notes to Obsidian, import or send checklists with Google Keep, push to
+            Notion & Calendar, or plug into ChatGPT, Claude, and Gemini via MCP.
           </p>
         </div>
       </div>
 
-      <div className="connector-tabs" role="tablist" aria-label="Connector categories">
+      {/* Apple Segmented Control */}
+      <div className="segmented-bar" role="tablist" aria-label="Connector categories">
         <button
           id="tab-obsidian"
           type="button"
-          className={`filter-pill ${tab === 'obsidian' ? 'active' : ''}`}
+          className={`segmented-btn ${tab === 'obsidian' ? 'active' : ''}`}
           onClick={() => setTab('obsidian')}
         >
-          Obsidian Vault
+          Obsidian
         </button>
         <button
           id="tab-google-keep"
           type="button"
-          className={`filter-pill ${tab === 'google-keep' ? 'active' : ''}`}
+          className={`segmented-btn ${tab === 'google-keep' ? 'active' : ''}`}
           onClick={() => setTab('google-keep')}
         >
-          Google Keep / Notes
+          Google Keep
         </button>
         <button
           id="tab-notion-cal"
           type="button"
-          className={`filter-pill ${tab === 'notion-cal' ? 'active' : ''}`}
+          className={`segmented-btn ${tab === 'notion-cal' ? 'active' : ''}`}
           onClick={() => setTab('notion-cal')}
         >
           Notion & Calendar
@@ -392,28 +395,27 @@ export function ConnectorsView({
         <button
           id="tab-mcp"
           type="button"
-          className={`filter-pill ${tab === 'mcp' ? 'active' : ''}`}
+          className={`segmented-btn ${tab === 'mcp' ? 'active' : ''}`}
           onClick={() => setTab('mcp')}
         >
-          AI Agents & MCP Server
+          AI Agents & MCP
         </button>
       </div>
 
-      {/* OBSIDIAN CONNECTOR */}
       {tab === 'obsidian' && (
         <div className="two-col">
-          <section className="surface-card">
-            <h2 className="section-heading">Obsidian Local Vault Sync</h2>
-            <p style={{ fontSize: 13.8, color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Write clean daily Markdown files with YAML frontmatter, automatic{' '}
-              <code>[[Participant]]</code> wikilinks, tags, and collapsible raw transcripts directly
-              into your Obsidian vault folder — no third-party cloud relay required.
+          <section className="apple-card">
+            <h2 className="title-2">Obsidian Local Sync</h2>
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+              Write daily Markdown files with YAML frontmatter, automatic{' '}
+              <code>[[Participant]]</code> wikilinks, and collapsible transcripts directly into your
+              Obsidian folder.
             </p>
 
             <div style={{ display: 'grid', gap: 12, marginBottom: 16 }}>
               <div>
                 <label className="field-label" htmlFor="obsidian-vault-name">
-                  Obsidian Vault Name
+                  Vault Name
                 </label>
                 <input
                   id="obsidian-vault-name"
@@ -430,7 +432,7 @@ export function ConnectorsView({
 
               <div>
                 <label className="field-label" htmlFor="obsidian-daily-folder">
-                  Daily Notes Subfolder
+                  Daily Notes Folder
                 </label>
                 <input
                   id="obsidian-daily-folder"
@@ -445,32 +447,29 @@ export function ConnectorsView({
                 />
               </div>
 
-              <div className="toggle-row" style={{ padding: '6px 0' }}>
+              <div className="setting-row" style={{ padding: '6px 0' }}>
                 <div>
-                  <div className="toggle-title">Auto [[Wikilinks]] for Speakers</div>
-                  <div className="toggle-desc">Link people mentioned in conversations automatically</div>
+                  <div className="setting-title">Auto [[Wikilinks]]</div>
+                  <div className="setting-desc">Link conversation participants automatically</div>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={vault.connectors.obsidian.autoWikilinks}
-                  className={`switch ${vault.connectors.obsidian.autoWikilinks ? 'on' : ''}`}
+                  className={`ios-switch ${vault.connectors.obsidian.autoWikilinks ? 'on' : ''}`}
                   onClick={() =>
                     onUpdateConnectors((prev) => ({
                       ...prev,
-                      obsidian: {
-                        ...prev.obsidian,
-                        autoWikilinks: !prev.obsidian.autoWikilinks,
-                      },
+                      obsidian: { ...prev.obsidian, autoWikilinks: !prev.obsidian.autoWikilinks },
                     }))
                   }
                 >
-                  <span className="switch-knob" />
+                  <span className="ios-switch-knob" />
                 </button>
               </div>
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 9 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
               <button
                 id="sync-obsidian-folder-btn"
                 type="button"
@@ -478,7 +477,7 @@ export function ConnectorsView({
                 onClick={handleDirectObsidianSync}
               >
                 <FolderSync size={15} />
-                Connect & Sync Local Obsidian Folder
+                Connect & Sync Local Folder
               </button>
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -488,10 +487,10 @@ export function ConnectorsView({
                     `${vault.connectors.obsidian.dailyFolder}/${todayKey}`,
                     obsidianMarkdown
                   )}
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-tinted"
                   style={{ flex: 1 }}
                 >
-                  <ExternalLink size={14} /> Open in Obsidian App
+                  <ExternalLink size={14} /> Open in Obsidian
                 </a>
 
                 <button
@@ -500,58 +499,56 @@ export function ConnectorsView({
                   style={{ flex: 1 }}
                   onClick={handleObsidianZip}
                 >
-                  <Download size={14} /> Download Vault .zip
+                  <Download size={14} /> Download .zip
                 </button>
               </div>
             </div>
 
             {vault.connectors.obsidian.connectedFolderName && (
-              <div className="vault-status-pill" style={{ marginTop: 14 }}>
+              <div className="encryption-badge" style={{ marginTop: 14 }}>
                 <Check size={14} /> Synced to folder:{' '}
                 <strong>{vault.connectors.obsidian.connectedFolderName}</strong>
               </div>
             )}
           </section>
 
-          <section className="surface-card">
-            <div className="section-row">
-              <h2 className="section-heading" style={{ margin: 0 }}>
-                Live Markdown Preview
+          <section className="apple-card">
+            <div className="section-header">
+              <h2 className="title-2" style={{ margin: 0 }}>
+                Markdown Preview
               </h2>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm btn-tinted"
                 onClick={() => copyText(obsidianMarkdown, 'Obsidian Markdown')}
               >
-                <Copy size={13} /> Copy .md
+                <Copy size={13} /> Copy
               </button>
             </div>
-            <p style={{ fontSize: 12.5, color: 'var(--ink-muted)', marginTop: 0 }}>
-              Target path:{' '}
+            <p style={{ fontSize: 12.5, color: 'var(--label-tertiary)', marginTop: 0 }}>
               <code>
                 {vault.connectors.obsidian.vaultName}/{vault.connectors.obsidian.dailyFolder}/
                 {todayKey}.md
               </code>
             </p>
-            <div className="code-block" style={{ maxHeight: 380 }}>
+            <div className="code-surface" style={{ maxHeight: 380 }}>
               {obsidianMarkdown}
             </div>
           </section>
         </div>
       )}
 
-      {/* GOOGLE KEEP / GOOGLE NOTES CONNECTOR */}
       {tab === 'google-keep' && (
         <div className="two-col">
-          <section className="surface-card">
-            <h2 className="section-heading">Google Keep & Notes Bridge</h2>
-            <p style={{ fontSize: 13.8, color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Bring your existing Google Keep notes into Mnemos’s encrypted semantic search, or send
-              distilled daily recaps and checklists straight into Google Keep / Google Workspace.
+          <section className="apple-card">
+            <h2 className="title-2">Google Keep & Notes</h2>
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+              Import existing Google Keep Takeout notes into your encrypted Recall vault, or push
+              daily recaps and checklists straight to Google Keep.
             </p>
 
             <div style={{ marginBottom: 18 }}>
-              <span className="field-label">1. Import Google Keep Takeout (.json) or Markdown (.md)</span>
+              <span className="field-label">1. Import Google Keep Takeout (.json) or Notes</span>
               <input
                 ref={keepFileInputRef}
                 type="file"
@@ -567,32 +564,24 @@ export function ConnectorsView({
                 style={{ width: '100%' }}
                 onClick={() => keepFileInputRef.current?.click()}
               >
-                <Upload size={15} /> Import Google Keep Takeout JSON / Notes
+                <Upload size={15} /> Import Keep Takeout JSON / Notes
               </button>
-              <p style={{ fontSize: 12, color: 'var(--ink-muted)', marginTop: 6 }}>
-                Supports Google Takeout Keep <code>.json</code> files (automatically converts Keep
-                checklists into Mnemos Commitments) and plain <code>.md</code>/<code>.txt</code>{' '}
-                notes.
+              <p style={{ fontSize: 12.5, color: 'var(--label-tertiary)', marginTop: 7 }}>
+                Automatically converts Google Keep checklists into Recall Commitments.
                 {vault.connectors.googleKeep.importedCount > 0 &&
-                  ` Imported so far: ${vault.connectors.googleKeep.importedCount}.`}
+                  ` Imported: ${vault.connectors.googleKeep.importedCount}.`}
               </p>
             </div>
 
-            <div
-              style={{
-                paddingTop: 14,
-                borderTop: '1px solid var(--border-hairline)',
-                marginBottom: 16,
-              }}
-            >
-              <span className="field-label">2. Quick-Send Today’s Recap to Google Keep</span>
+            <div style={{ paddingTop: 14, borderTop: '1px solid var(--separator)', marginBottom: 16 }}>
+              <span className="field-label">2. Quick-Send Today’s Recap</span>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <button
                   type="button"
-                  className="btn btn-sm"
+                  className="btn btn-sm btn-tinted"
                   onClick={() => copyText(keepFormatted, 'Google Keep note')}
                 >
-                  <Copy size={13} /> Copy Keep Checklist
+                  <Copy size={13} /> Copy Checklist
                 </button>
                 <a
                   href="https://keep.google.com/"
@@ -600,14 +589,14 @@ export function ConnectorsView({
                   rel="noreferrer"
                   className="btn btn-sm"
                 >
-                  <ExternalLink size={13} /> Open Google Keep
+                  <ExternalLink size={13} /> Open Keep
                 </a>
               </div>
             </div>
 
-            <div style={{ paddingTop: 14, borderTop: '1px solid var(--border-hairline)' }}>
+            <div style={{ paddingTop: 14, borderTop: '1px solid var(--separator)' }}>
               <label className="field-label" htmlFor="keep-webhook-url">
-                3. Automated Google Workspace Bridge (Apps Script Webhook)
+                3. Automated Google Workspace Bridge (Apps Script)
               </label>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
@@ -622,54 +611,52 @@ export function ConnectorsView({
                     }))
                   }
                 />
-                <button type="button" className="btn btn-sm" onClick={handleKeepWebhookPush}>
+                <button type="button" className="btn btn-sm btn-tinted" onClick={handleKeepWebhookPush}>
                   Sync
                 </button>
               </div>
             </div>
           </section>
 
-          <section className="surface-card">
-            <div className="section-row">
-              <h2 className="section-heading" style={{ margin: 0 }}>
-                Google Keep Payload & Apps Script
+          <section className="apple-card">
+            <div className="section-header">
+              <h2 className="title-2" style={{ margin: 0 }}>
+                Payload & Bridge Script
               </h2>
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm btn-tinted"
                 onClick={() => copyText(getGoogleAppsScriptBridgeSnippet(), 'Apps Script code')}
               >
                 <Copy size={13} /> Copy Script
               </button>
             </div>
 
-            <span className="field-label">Formatted Google Keep Note</span>
-            <div className="code-block" style={{ maxHeight: 185, marginBottom: 14 }}>
+            <span className="field-label">Google Keep Note Format</span>
+            <div className="code-surface" style={{ maxHeight: 185, marginBottom: 14 }}>
               {keepFormatted}
             </div>
 
             <span className="field-label">Free Personal Google Apps Script Bridge</span>
-            <div className="code-block" style={{ maxHeight: 185 }}>
+            <div className="code-surface" style={{ maxHeight: 185 }}>
               {getGoogleAppsScriptBridgeSnippet()}
             </div>
           </section>
         </div>
       )}
 
-      {/* NOTION & GOOGLE CALENDAR */}
       {tab === 'notion-cal' && (
         <div className="two-col">
-          <section className="surface-card">
-            <h2 className="section-heading">Notion Database Sync</h2>
-            <p style={{ fontSize: 13.8, color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Push structured daily memory reviews directly into any Notion database using an
-              Internal Integration Token.
+          <section className="apple-card">
+            <h2 className="title-2">Notion Sync</h2>
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+              Push structured daily memory reviews directly into any Notion database.
             </p>
 
             <div style={{ display: 'grid', gap: 12, marginBottom: 16 }}>
               <div>
                 <label className="field-label" htmlFor="notion-token">
-                  Notion Integration Token (<code>ntn_...</code> or <code>secret_...</code>)
+                  Notion Integration Token
                 </label>
                 <input
                   id="notion-token"
@@ -688,7 +675,7 @@ export function ConnectorsView({
 
               <div>
                 <label className="field-label" htmlFor="notion-db-id">
-                  Target Database ID
+                  Database ID
                 </label>
                 <input
                   id="notion-db-id"
@@ -711,30 +698,28 @@ export function ConnectorsView({
               disabled={notionLoading}
               onClick={handlePushToNotion}
             >
-              {notionLoading ? 'Pushing to Notion…' : 'Push Today’s Review to Notion'}
+              {notionLoading ? 'Pushing to Notion…' : 'Push Today to Notion'}
             </button>
           </section>
 
-          <section className="surface-card">
-            <h2 className="section-heading">Google Calendar & Apple Calendar</h2>
-            <p style={{ fontSize: 13.8, color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Turn commitments captured from ambient conversations into calendar reminders with zero
-              manual entry.
+          <section className="apple-card">
+            <h2 className="title-2">Apple & Google Calendar</h2>
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+              Export promises extracted from conversations directly into your calendar.
             </p>
 
             <div
               style={{
-                padding: 14,
-                borderRadius: 10,
-                background: 'var(--bg-canvas)',
-                border: '1px solid var(--border-hairline)',
+                padding: 16,
+                borderRadius: 16,
+                background: 'var(--bg-fill-tertiary)',
                 marginBottom: 16,
-                fontSize: 13.5,
+                fontSize: 14,
               }}
             >
               <strong>{vault.commitments.filter((c) => !c.completed).length} open commitments</strong>{' '}
-              ready to export as a standard <code>.ics</code> calendar bundle (compatible with
-              Google Calendar, Apple Calendar, and Outlook).
+              ready as a universal <code>.ics</code> bundle for Apple Calendar, Google Calendar, and
+              Outlook.
             </div>
 
             <button
@@ -742,42 +727,42 @@ export function ConnectorsView({
               className="btn btn-primary"
               onClick={() => {
                 downloadCommitmentsIcs(vault.commitments);
-                onNotify('Downloaded .ics calendar file for all open commitments.');
+                onNotify('Downloaded .ics calendar file.');
               }}
             >
-              <Calendar size={15} /> Export Commitments (.ics)
+              <Calendar size={15} /> Export Calendar (.ics)
             </button>
           </section>
         </div>
       )}
 
-      {/* AI AGENTS & LIVE MCP SERVER */}
       {tab === 'mcp' && (
         <div className="two-col">
-          <section className="surface-card">
-            <div className="section-row">
-              <h2 className="section-heading" style={{ margin: 0 }}>
-                Live MCP Server & Agent Scopes
+          <section className="apple-card">
+            <div className="section-header">
+              <h2 className="title-2" style={{ margin: 0 }}>
+                MCP Server & Scopes
               </h2>
-              <Cpu size={17} style={{ color: 'var(--accent-safe)' }} />
+              <Cpu size={18} style={{ color: 'var(--sys-blue)' }} />
             </div>
-            <p style={{ fontSize: 13.6, color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Connect Mnemos as the sensory memory layer for <strong>ChatGPT</strong>,{' '}
-              <strong>Claude</strong>, <strong>Gemini</strong>, or Cursor via Model Context
-              Protocol. Authorize only the slices of memory you want external agents to see.
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+              Give <strong>ChatGPT</strong>, <strong>Claude</strong>, <strong>Gemini</strong>, or
+              Cursor selective context from your day without ever handing over raw transcripts.
             </p>
 
             <div style={{ marginBottom: 16 }}>
-              <div className="toggle-row">
+              <div className="setting-row">
                 <div>
-                  <div className="toggle-title">Share Daily Summaries</div>
-                  <div className="toggle-desc">Allows <code>get_daily_recap</code> & memory search</div>
+                  <div className="setting-title">Daily Summaries</div>
+                  <div className="setting-desc">
+                    Enables <code>get_daily_recap</code> & memory search
+                  </div>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={vault.privacy.mcpPermissions.shareDailySummaries}
-                  className={`switch ${vault.privacy.mcpPermissions.shareDailySummaries ? 'on' : ''}`}
+                  className={`ios-switch ${vault.privacy.mcpPermissions.shareDailySummaries ? 'on' : ''}`}
                   onClick={() =>
                     onUpdatePrivacy((p) => ({
                       ...p,
@@ -788,20 +773,22 @@ export function ConnectorsView({
                     }))
                   }
                 >
-                  <span className="switch-knob" />
+                  <span className="ios-switch-knob" />
                 </button>
               </div>
 
-              <div className="toggle-row">
+              <div className="setting-row">
                 <div>
-                  <div className="toggle-title">Share Commitments & Tasks</div>
-                  <div className="toggle-desc">Allows agents to remind you of promises via <code>list_commitments</code></div>
+                  <div className="setting-title">Commitments</div>
+                  <div className="setting-desc">
+                    Exposes open promises via <code>list_commitments</code>
+                  </div>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={vault.privacy.mcpPermissions.shareCommitments}
-                  className={`switch ${vault.privacy.mcpPermissions.shareCommitments ? 'on' : ''}`}
+                  className={`ios-switch ${vault.privacy.mcpPermissions.shareCommitments ? 'on' : ''}`}
                   onClick={() =>
                     onUpdatePrivacy((p) => ({
                       ...p,
@@ -812,20 +799,20 @@ export function ConnectorsView({
                     }))
                   }
                 >
-                  <span className="switch-knob" />
+                  <span className="ios-switch-knob" />
                 </button>
               </div>
 
-              <div className="toggle-row">
+              <div className="setting-row">
                 <div>
-                  <div className="toggle-title">Share Raw Transcripts</div>
-                  <div className="toggle-desc">Off by default — agents receive summaries only</div>
+                  <div className="setting-title">Raw Transcripts</div>
+                  <div className="setting-desc">Off by default — summaries only</div>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={vault.privacy.mcpPermissions.shareRawTranscripts}
-                  className={`switch ${vault.privacy.mcpPermissions.shareRawTranscripts ? 'on' : ''}`}
+                  className={`ios-switch ${vault.privacy.mcpPermissions.shareRawTranscripts ? 'on' : ''}`}
                   onClick={() =>
                     onUpdatePrivacy((p) => ({
                       ...p,
@@ -836,40 +823,39 @@ export function ConnectorsView({
                     }))
                   }
                 >
-                  <span className="switch-knob" />
+                  <span className="ios-switch-knob" />
                 </button>
               </div>
             </div>
 
             <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={handleSyncMcpBridge}>
-                <RefreshCw size={14} /> Sync Scoped Vault to MCP
+                <RefreshCw size={14} /> Sync Vault to MCP
               </button>
               <button
                 type="button"
-                className="btn btn-sm"
-                onClick={() => copyText(mcpClientConfig, 'MCP Client JSON config')}
+                className="btn btn-sm btn-tinted"
+                onClick={() => copyText(mcpClientConfig, 'MCP Config')}
               >
-                <Copy size={14} /> Copy MCP Config
+                <Copy size={14} /> Copy Config
               </button>
             </div>
 
-            <span className="field-label">Claude / ChatGPT / Cursor MCP Configuration</span>
-            <div className="code-block">{mcpClientConfig}</div>
+            <span className="field-label">Client Configuration</span>
+            <div className="code-surface">{mcpClientConfig}</div>
           </section>
 
-          <section className="surface-card">
-            <h2 className="section-heading">Interactive Live MCP Inspector</h2>
-            <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 0 }}>
-              Send a real JSON-RPC 2.0 <code>tools/call</code> request to{' '}
-              <code>/api/mcp</code> right now to inspect exactly what connected AI assistants
-              receive.
+          <section className="apple-card">
+            <h2 className="title-2">Live MCP Inspector</h2>
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+              Run a live JSON-RPC 2.0 request against <code>/api/mcp</code> to preview exactly what
+              connected AI agents receive.
             </p>
 
             <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
               <div>
                 <label className="field-label" htmlFor="mcp-tool-select">
-                  MCP Tool
+                  Tool
                 </label>
                 <select
                   id="mcp-tool-select"
@@ -887,7 +873,7 @@ export function ConnectorsView({
               {mcpTool === 'search_memories' && (
                 <div>
                   <label className="field-label" htmlFor="mcp-query-input">
-                    Query Argument
+                    Query
                   </label>
                   <input
                     id="mcp-query-input"
@@ -910,8 +896,8 @@ export function ConnectorsView({
             </div>
 
             <span className="field-label">JSON-RPC 2.0 Response</span>
-            <div className="code-block" style={{ minHeight: 220, maxHeight: 330 }}>
-              {mcpOutput || '// Click "Run Live MCP Call" to test the hosted /api/mcp endpoint.'}
+            <div className="code-surface" style={{ minHeight: 220, maxHeight: 330 }}>
+              {mcpOutput || '// Tap "Run Live MCP Call" to test the hosted /api/mcp server.'}
             </div>
           </section>
         </div>

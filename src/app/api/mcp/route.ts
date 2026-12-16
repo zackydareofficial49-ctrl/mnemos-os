@@ -62,7 +62,7 @@ const MCP_TOOLS = [
   {
     name: 'ingest_memory',
     description:
-      'Ingest a new note, conversation transcript, or voice debrief into Mnemos with automatic PII redaction and commitment extraction.',
+      'Ingest a new note, conversation transcript, or voice debrief into Recall with automatic PII redaction and commitment extraction.',
     inputSchema: {
       type: 'object',
       required: ['text'],
@@ -80,9 +80,9 @@ export async function GET() {
     protocol: 'model-context-protocol',
     protocolVersion: '2025-03-26',
     server: {
-      name: 'mnemos-personal-memory-os',
+      name: 'recall-personal-memory',
       version: '1.0.0',
-      description: 'Privacy-first Personal Memory OS MCP Server for ChatGPT, Claude, Gemini, and personal AI agents.',
+      description: 'Recall — Private Personal Memory MCP Server for ChatGPT, Claude, Gemini, and personal AI agents.',
     },
     endpoint: '/api/mcp',
     transport: 'streamable-http-jsonrpc',
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
             tools: { listChanged: false },
           },
           serverInfo: {
-            name: 'mnemos-personal-memory-os',
+            name: 'recall-personal-memory',
             version: '1.0.0',
           },
         },

@@ -1,5 +1,5 @@
-import { MnemosApp } from '@/components/MnemosApp';
+import { RecallApp } from '@/components/RecallApp';
 
 export default function HomePage() {
-  return <MnemosApp />;
+  return <RecallApp />;
 }

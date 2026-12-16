@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mnemos-os-v1';
+const CACHE_NAME = 'recall-os-v2';
 const STATIC_ASSETS = ['/', '/manifest.json', '/icon.svg'];
 
 self.addEventListener('install', (event) => {

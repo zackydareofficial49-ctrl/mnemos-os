@@ -48,7 +48,7 @@ export function ReflectView({
       id: 'welcome-msg',
       role: 'assistant',
       content:
-        'Ask anything across your encrypted personal memory — past promises, business ideas, recurring frustrations, or contradictions between your goals and daily actions. Everything runs locally unless you opt into a BYOK model.',
+        'Ask anything across your encrypted memory — forgotten promises, business ideas, recurring patterns, or gaps between your goals and daily actions. Runs 100% locally unless you enable a BYOK model.',
       timestamp: new Date().toISOString(),
       engine: 'local',
     },
@@ -82,7 +82,6 @@ export function ReflectView({
     setLoading(true);
 
     try {
-      // Optional BYOK Gemini / OpenAI mode if user configured a key and disabled localOnlyMode
       if (
         !privacy.localOnlyMode &&
         privacy.byokProvider !== 'local' &&
@@ -127,7 +126,6 @@ export function ReflectView({
         }
       }
 
-      // Default 100% On-Device Private Intelligence Engine
       const localResult = answerMemoryQuestionLocally(trimmed, memories, commitments);
       setMessages((prev) => [
         ...prev,
@@ -149,28 +147,28 @@ export function ReflectView({
     <div>
       <div className="page-header">
         <div>
-          <p className="page-eyebrow">
-            Metacognition & Recall ·{' '}
+          <p className="eyebrow">
+            Personal Intelligence ·{' '}
             {privacy.localOnlyMode || privacy.byokProvider === 'local'
-              ? '100% On-Device Engine'
+              ? 'On-Device Engine'
               : `BYOK (${privacy.byokProvider})`}
           </p>
-          <h1 className="page-title">Reflect & Ask</h1>
-          <p className="page-subtitle">
-            Query weeks of lived conversations to surface forgotten promises, emerging ideas, and
-            patterns you would otherwise miss.
+          <h1 className="large-title">Ask Recall</h1>
+          <p className="page-lead">
+            Query weeks of lived conversations to surface promises, emerging ideas, and quiet
+            patterns.
           </p>
         </div>
       </div>
 
-      <div className="reflect-layout">
-        <section className="surface-card">
-          <div className="prompt-chips">
+      <div className="split-main">
+        <section className="apple-card">
+          <div className="prompt-grid">
             {SUGGESTED_QUESTIONS.map((q) => (
               <button
                 key={q}
                 type="button"
-                className="prompt-chip"
+                className="prompt-pill"
                 onClick={() => askQuestion(q)}
               >
                 {q}
@@ -192,10 +190,10 @@ export function ReflectView({
                         <button
                           key={id}
                           type="button"
-                          className="citation-btn"
+                          className="citation-chip"
                           onClick={() => onJumpToMemory(id)}
                         >
-                          {mem.dateKey} · {mem.timeLabel} — {mem.title.slice(0, 34)}
+                          {mem.dateKey} · {mem.timeLabel} — {mem.title.slice(0, 32)}
                         </button>
                       );
                     })}
@@ -204,8 +202,8 @@ export function ReflectView({
               </div>
             ))}
             {loading && (
-              <div className="chat-bubble assistant" style={{ color: 'var(--ink-muted)' }}>
-                Searching encrypted local vault…
+              <div className="chat-bubble assistant" style={{ color: 'var(--label-tertiary)' }}>
+                Searching encrypted vault…
               </div>
             )}
           </div>
@@ -220,7 +218,8 @@ export function ReflectView({
             <input
               id="reflect-ask-input"
               className="input"
-              placeholder="Ask your personal memory anything..."
+              style={{ borderRadius: 999, paddingLeft: 18 }}
+              placeholder="Ask anything from your memory…"
               value={input}
               onChange={(e) => setInput(e.target.value)}
             />
@@ -235,19 +234,17 @@ export function ReflectView({
           </form>
         </section>
 
-        {/* Behavioral Awareness Panel */}
-        <aside className="surface-card">
-          <div className="section-row">
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              Behavioral signals
+        <aside className="apple-card">
+          <div className="section-header">
+            <h2 className="title-2" style={{ margin: 0 }}>
+              Signals
             </h2>
-            <Sparkles size={16} style={{ color: 'var(--accent-amber)' }} />
+            <Sparkles size={16} style={{ color: 'var(--sys-orange)' }} />
           </div>
 
           {insights.length === 0 ? (
-            <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)' }}>
-              Capture more conversations and decisions to surface behavioral patterns and
-              contradictions automatically.
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)' }}>
+              Capture more conversations and decisions to surface behavioral patterns automatically.
             </p>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -255,39 +252,50 @@ export function ReflectView({
                 <div
                   key={ins.id}
                   style={{
-                    padding: 13,
-                    borderRadius: 10,
-                    background: 'var(--bg-canvas)',
-                    border: '1px solid var(--border-hairline)',
+                    padding: 15,
+                    borderRadius: 16,
+                    background: 'var(--bg-fill-tertiary)',
+                    border: '1px solid var(--separator)',
                   }}
                 >
                   <div
                     style={{
-                      fontFamily: 'var(--font-mono)',
-                      fontSize: 10.5,
+                      fontSize: 11,
+                      fontWeight: 700,
                       textTransform: 'uppercase',
-                      letterSpacing: '0.06em',
+                      letterSpacing: '0.05em',
                       color:
                         ins.kind === 'contradiction'
-                          ? 'var(--accent-live)'
+                          ? 'var(--sys-red)'
                           : ins.kind === 'unacted-decision'
-                          ? 'var(--accent-amber)'
-                          : 'var(--accent-safe)',
+                          ? 'var(--sys-orange-text)'
+                          : 'var(--sys-blue)',
                       marginBottom: 4,
                     }}
                   >
                     {ins.kind.replace('-', ' ')}
                   </div>
-                  <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>{ins.title}</div>
-                  <div style={{ fontSize: 13, color: 'var(--ink-secondary)' }}>{ins.detail}</div>
+                  <div style={{ fontWeight: 650, fontSize: 14.5, marginBottom: 4 }}>
+                    {ins.title}
+                  </div>
+                  <div style={{ fontSize: 13.5, color: 'var(--label-secondary)', lineHeight: 1.48 }}>
+                    {ins.detail}
+                  </div>
                   {ins.relatedMemoryIds[0] && (
                     <button
                       type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ marginTop: 8, padding: '3px 0' }}
+                      style={{
+                        marginTop: 8,
+                        border: 'none',
+                        background: 'transparent',
+                        padding: 0,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        color: 'var(--sys-blue)',
+                      }}
                       onClick={() => onJumpToMemory(ins.relatedMemoryIds[0])}
                     >
-                      Inspect source memory →
+                      Inspect memory →
                     </button>
                   )}
                 </div>

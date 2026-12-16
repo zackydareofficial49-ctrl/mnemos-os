@@ -46,11 +46,14 @@ export function PrivacyView({
   };
 
   const handleExportEncrypted = async () => {
-    const pass = backupPassphrase.trim() || 'mnemos-backup-key';
+    const pass = backupPassphrase.trim() || 'recall-backup-key';
     const json = await exportEncryptedVaultBlob(vault, pass);
     const blob = new Blob([json], { type: 'application/json' });
-    triggerBlobDownload(blob, `mnemos-encrypted-backup-${new Date().toISOString().slice(0, 10)}.mnemos.enc`);
-    onNotify('Exported AES-256-GCM encrypted vault backup (.mnemos.enc).');
+    triggerBlobDownload(
+      blob,
+      `recall-encrypted-backup-${new Date().toISOString().slice(0, 10)}.recall.enc`
+    );
+    onNotify('Exported AES-256-GCM encrypted backup (.recall.enc).');
   };
 
   const addCustomTerm = () => {
@@ -67,54 +70,66 @@ export function PrivacyView({
     <div>
       <div className="page-header">
         <div>
-          <p className="page-eyebrow">Zero-Knowledge Architecture · Local First</p>
-          <h1 className="page-title">Privacy & Vault Security</h1>
-          <p className="page-subtitle">
-            Your life. Your memory. Your intelligence. Your data. Privacy is a core foundation — not
-            a paid add-on.
+          <p className="eyebrow">Privacy by Design</p>
+          <h1 className="large-title">Privacy & Vault</h1>
+          <p className="page-lead">
+            Your life, remembered — and owned entirely by you. Encryption is standard, never a paid
+            upgrade.
           </p>
         </div>
       </div>
 
       <div className="two-col" style={{ marginBottom: 18 }}>
-        {/* Encryption & Passphrase Card */}
-        <section className="surface-card">
-          <div className="section-row">
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              AES-256-GCM Vault Encryption
+        <section className="apple-card">
+          <div className="section-header">
+            <h2 className="title-2" style={{ margin: 0 }}>
+              On-Device Encryption
             </h2>
-            <ShieldCheck size={18} style={{ color: 'var(--accent-safe)' }} />
+            <ShieldCheck size={19} style={{ color: 'var(--sys-green-text)' }} />
           </div>
 
           <div
             style={{
-              padding: 13,
-              borderRadius: 10,
-              background: 'var(--bg-canvas)',
-              border: '1px solid var(--border-hairline)',
-              fontFamily: 'var(--font-mono)',
+              padding: 15,
+              borderRadius: 16,
+              background: 'var(--bg-fill-tertiary)',
+              fontFamily: 'var(--font-mono-apple)',
               fontSize: 12,
-              marginBottom: 16,
+              lineHeight: 1.7,
+              color: 'var(--label-secondary)',
+              marginBottom: 18,
             }}
           >
-            <div>CIPHER: WebCrypto AES-256-GCM + PBKDF2 (120k iters)</div>
-            <div>STORAGE: Local IndexedDB ({meta ? `${(meta.approxBytes / 1024).toFixed(1)} KB` : '—'})</div>
-            <div>FINGERPRINT: {meta?.fingerprint ?? 'Initializing…'}</div>
-            <div>LOCK MODE: {vault.privacy.passphraseProtected ? 'Passphrase-Locked' : 'Device Key'}</div>
+            <div>
+              <strong style={{ color: 'var(--label-primary)' }}>Cipher:</strong> AES-256-GCM ·
+              PBKDF2 (120k)
+            </div>
+            <div>
+              <strong style={{ color: 'var(--label-primary)' }}>Storage:</strong> Local IndexedDB (
+              {meta ? `${(meta.approxBytes / 1024).toFixed(1)} KB` : '—'})
+            </div>
+            <div>
+              <strong style={{ color: 'var(--label-primary)' }}>Fingerprint:</strong>{' '}
+              {meta?.fingerprint ?? 'Initializing…'}
+            </div>
+            <div>
+              <strong style={{ color: 'var(--label-primary)' }}>Protection:</strong>{' '}
+              {vault.privacy.passphraseProtected ? 'Passphrase Locked' : 'Device Key'}
+            </div>
           </div>
 
           <form onSubmit={handleSetPassphrase} style={{ marginBottom: 16 }}>
             <label className="field-label" htmlFor="vault-passphrase-input">
               {vault.privacy.passphraseProtected
-                ? 'Rotate Vault Master Passphrase'
-                : 'Protect Vault with Master Passphrase'}
+                ? 'Change Vault Passphrase'
+                : 'Lock Vault with Master Passphrase'}
             </label>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 id="vault-passphrase-input"
                 type="password"
                 className="input"
-                placeholder="Min 6 characters..."
+                placeholder="Min 6 characters…"
                 value={newPassphrase}
                 onChange={(e) => setNewPassphrase(e.target.value)}
               />
@@ -127,24 +142,24 @@ export function PrivacyView({
           {vault.privacy.passphraseProtected && (
             <button
               type="button"
-              className="btn btn-sm"
+              className="btn btn-sm btn-tinted"
               style={{ width: '100%', marginBottom: 14 }}
               onClick={onLockVaultNow}
             >
-              <Lock size={14} /> Lock Vault Screen Now
+              <Lock size={14} /> Lock Recall Now
             </button>
           )}
 
-          <div style={{ paddingTop: 14, borderTop: '1px solid var(--border-hairline)' }}>
+          <div style={{ paddingTop: 14, borderTop: '1px solid var(--separator)' }}>
             <label className="field-label" htmlFor="backup-passphrase-input">
-              Export Encrypted Backup (.mnemos.enc)
+              Export Encrypted Backup (.recall.enc)
             </label>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
                 id="backup-passphrase-input"
                 type="password"
                 className="input"
-                placeholder="Backup encryption passphrase"
+                placeholder="Backup passphrase"
                 value={backupPassphrase}
                 onChange={(e) => setBackupPassphrase(e.target.value)}
               />
@@ -155,70 +170,62 @@ export function PrivacyView({
           </div>
         </section>
 
-        {/* PII Redaction & Ambient Controls */}
-        <section className="surface-card">
-          <h2 className="section-heading">On-Device Filtering & Redaction</h2>
+        <section className="apple-card">
+          <h2 className="title-2">Filtering & Redaction</h2>
 
-          <div className="toggle-row">
+          <div className="setting-row">
             <div>
-              <div className="toggle-title">Strict Local-Only Intelligence</div>
-              <div className="toggle-desc">Zero external LLM requests — run 100% on-device</div>
+              <div className="setting-title">Strict Local-Only Mode</div>
+              <div className="setting-desc">Zero cloud LLM calls — everything stays on-device</div>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={vault.privacy.localOnlyMode}
-              className={`switch ${vault.privacy.localOnlyMode ? 'on' : ''}`}
-              onClick={() =>
-                onUpdatePrivacy((p) => ({ ...p, localOnlyMode: !p.localOnlyMode }))
-              }
+              className={`ios-switch ${vault.privacy.localOnlyMode ? 'on' : ''}`}
+              onClick={() => onUpdatePrivacy((p) => ({ ...p, localOnlyMode: !p.localOnlyMode }))}
             >
-              <span className="switch-knob" />
+              <span className="ios-switch-knob" />
             </button>
           </div>
 
-          <div className="toggle-row">
+          <div className="setting-row">
             <div>
-              <div className="toggle-title">Automatic PII Redaction</div>
-              <div className="toggle-desc">Masks emails, phones, cards, PINs & custom secrets before saving</div>
+              <div className="setting-title">Automatic PII Redaction</div>
+              <div className="setting-desc">Masks emails, phones, cards & PINs before saving</div>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={vault.privacy.autoRedactPII}
-              className={`switch ${vault.privacy.autoRedactPII ? 'on' : ''}`}
-              onClick={() =>
-                onUpdatePrivacy((p) => ({ ...p, autoRedactPII: !p.autoRedactPII }))
-              }
+              className={`ios-switch ${vault.privacy.autoRedactPII ? 'on' : ''}`}
+              onClick={() => onUpdatePrivacy((p) => ({ ...p, autoRedactPII: !p.autoRedactPII }))}
             >
-              <span className="switch-knob" />
+              <span className="ios-switch-knob" />
             </button>
           </div>
 
-          <div className="toggle-row">
+          <div className="setting-row">
             <div>
-              <div className="toggle-title">Filter Background Media & Noise</div>
-              <div className="toggle-desc">Routes TV, podcasts, and low-signal speech into Deep Backlog</div>
+              <div className="setting-title">Filter Background Audio</div>
+              <div className="setting-desc">Routes TV & podcast chatter into Deep Backlog</div>
             </div>
             <button
               type="button"
               role="switch"
               aria-checked={vault.privacy.filterBackgroundNoise}
-              className={`switch ${vault.privacy.filterBackgroundNoise ? 'on' : ''}`}
+              className={`ios-switch ${vault.privacy.filterBackgroundNoise ? 'on' : ''}`}
               onClick={() =>
-                onUpdatePrivacy((p) => ({
-                  ...p,
-                  filterBackgroundNoise: !p.filterBackgroundNoise,
-                }))
+                onUpdatePrivacy((p) => ({ ...p, filterBackgroundNoise: !p.filterBackgroundNoise }))
               }
             >
-              <span className="switch-knob" />
+              <span className="ios-switch-knob" />
             </button>
           </div>
 
-          <div style={{ marginTop: 14 }}>
+          <div style={{ marginTop: 16 }}>
             <label className="field-label" htmlFor="vad-range">
-              VAD Speech Sensitivity ({Math.round(vault.privacy.vadSensitivity * 100)}%)
+              Voice Detection Sensitivity ({Math.round(vault.privacy.vadSensitivity * 100)}%)
             </label>
             <input
               id="vad-range"
@@ -226,7 +233,7 @@ export function PrivacyView({
               min={0.15}
               max={0.85}
               step={0.05}
-              style={{ width: '100%', accentColor: 'var(--ink-primary)' }}
+              style={{ width: '100%', accentColor: 'var(--sys-blue)' }}
               value={vault.privacy.vadSensitivity}
               onChange={(e) =>
                 onUpdatePrivacy((p) => ({ ...p, vadSensitivity: Number(e.target.value) }))
@@ -234,25 +241,25 @@ export function PrivacyView({
             />
           </div>
 
-          <div style={{ marginTop: 14 }}>
+          <div style={{ marginTop: 16 }}>
             <label className="field-label" htmlFor="custom-redact-term">
               Custom Redaction Terms
             </label>
-            <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
               <input
                 id="custom-redact-term"
                 className="input"
-                placeholder="Add private keyword..."
+                placeholder="Add private keyword…"
                 value={customTermInput}
                 onChange={(e) => setCustomTermInput(e.target.value)}
               />
-              <button type="button" className="btn btn-sm" onClick={addCustomTerm}>
+              <button type="button" className="btn btn-sm btn-tinted" onClick={addCustomTerm}>
                 Add
               </button>
             </div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {vault.privacy.customRedactTerms.map((term) => (
-                <span key={term} className="tag-chip">
+                <span key={term} className="meta-chip">
                   {term}{' '}
                   <button
                     type="button"
@@ -273,12 +280,11 @@ export function PrivacyView({
         </section>
       </div>
 
-      {/* Live PII Redaction Sandbox + Optional BYOK Model */}
       <div className="two-col" style={{ marginBottom: 18 }}>
-        <section className="surface-card">
-          <h2 className="section-heading">Live Redaction Sandbox</h2>
+        <section className="apple-card">
+          <h2 className="title-2">Live Redaction Test</h2>
           <label className="field-label" htmlFor="pii-sandbox-input">
-            Test Input
+            Sample Transcript
           </label>
           <textarea
             id="pii-sandbox-input"
@@ -287,19 +293,19 @@ export function PrivacyView({
             value={testPiiInput}
             onChange={(e) => setTestPiiInput(e.target.value)}
           />
-          <div className="transcript-drawer" style={{ marginTop: 10 }}>
-            <div className="transcript-drawer-label">
-              Output Stored in Vault ({previewRedaction.redactions.length} masked)
+          <div className="transcript-box" style={{ marginTop: 10 }}>
+            <div className="transcript-heading">
+              Stored Output · {previewRedaction.redactions.length} masked
             </div>
             {previewRedaction.cleaned}
           </div>
         </section>
 
-        <section className="surface-card">
-          <h2 className="section-heading">Optional BYOK Intelligence Engine</h2>
-          <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', marginTop: 0 }}>
-            Works 100% locally by default. Optionally connect your own Gemini or OpenAI key for
-            enhanced synthesis (disable Strict Local-Only Mode above to activate).
+        <section className="apple-card">
+          <h2 className="title-2">Optional AI Engine (BYOK)</h2>
+          <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+            Recall works offline by default. Optionally supply your own Gemini or OpenAI key for
+            enhanced synthesis (toggle off Strict Local-Only Mode above).
           </p>
 
           <div style={{ display: 'grid', gap: 10 }}>
@@ -318,7 +324,7 @@ export function PrivacyView({
                   }))
                 }
               >
-                <option value="local">Local On-Device Engine (Free, Offline)</option>
+                <option value="local">On-Device Engine (Free, Offline)</option>
                 <option value="gemini">Google Gemini (BYOK)</option>
                 <option value="openai">OpenAI (BYOK)</option>
               </select>
@@ -327,13 +333,13 @@ export function PrivacyView({
             {vault.privacy.byokProvider !== 'local' && (
               <div>
                 <label className="field-label" htmlFor="byok-key">
-                  API Key (encrypted locally in IndexedDB)
+                  API Key (encrypted locally)
                 </label>
                 <input
                   id="byok-key"
                   type="password"
                   className="input"
-                  placeholder="Paste API key..."
+                  placeholder="Paste API key…"
                   value={vault.privacy.byokApiKey}
                   onChange={(e) =>
                     onUpdatePrivacy((p) => ({ ...p, byokApiKey: e.target.value }))
@@ -345,29 +351,27 @@ export function PrivacyView({
         </section>
       </div>
 
-      {/* Transparent Philosophy & Danger Zone */}
-      <section className="surface-card">
-        <div className="section-row">
+      <section className="apple-card">
+        <div className="section-header" style={{ marginBottom: 0 }}>
           <div>
-            <h2 className="section-heading" style={{ margin: 0 }}>
-              Privacy-First Plan Architecture
+            <h2 className="title-2" style={{ margin: 0 }}>
+              Free Privacy, Always
             </h2>
-            <p style={{ fontSize: 13.5, color: 'var(--ink-secondary)', margin: '4px 0 0' }}>
-              Core encryption, local transcription, daily recaps, and Obsidian/Keep export are
-              always free ($0). Optional Pro ($9.99/mo) covers end-to-end encrypted multi-device
-              sync and deep longitudinal reports.
+            <p style={{ fontSize: 14, color: 'var(--label-secondary)', margin: '4px 0 0' }}>
+              Local transcription, AES-256 encryption, daily summaries, and Obsidian/Keep sync are
+              always $0. Optional Pro ($9.99/mo) adds encrypted multi-device sync.
             </p>
           </div>
           <button
             type="button"
             className="btn btn-danger btn-sm"
             onClick={() => {
-              if (window.confirm('Clear all memories and commitments from your local encrypted vault?')) {
+              if (window.confirm('Clear all memories and commitments from your local vault?')) {
                 onResetVault();
               }
             }}
           >
-            <Trash2 size={14} /> Clear Local Vault
+            <Trash2 size={14} /> Clear Vault
           </button>
         </div>
       </section>

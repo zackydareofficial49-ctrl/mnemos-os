@@ -286,8 +286,8 @@ export function createInitialVaultState(): VaultState {
     },
     connectors: {
       obsidian: {
-        vaultName: 'Personal-OS',
-        dailyFolder: 'Daily-Memories',
+        vaultName: 'Personal',
+        dailyFolder: 'Recall-Daily',
         connectedFolderName: null,
         lastSyncAt: makeIso(0, '13:25'),
         autoWikilinks: true,
@@ -306,7 +306,7 @@ export function createInitialVaultState(): VaultState {
       },
       mcp: {
         enabled: true,
-        apiToken: 'mnm_live_local_vault_9a4f7c2e',
+        apiToken: 'rcl_live_local_vault_9a4f7c2e',
         lastBridgeSyncAt: null,
       },
     },

@@ -1,33 +1,17 @@
 import type { Metadata, Viewport } from 'next';
-import { Instrument_Serif, JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google';
+import { Inter } from 'next/font/google';
 import './globals.css';
 
-const serif = Instrument_Serif({
+const inter = Inter({
   subsets: ['latin'],
-  weight: ['400'],
-  style: ['normal', 'italic'],
-  variable: '--font-serif',
-  display: 'swap',
-});
-
-const sans = Plus_Jakarta_Sans({
-  subsets: ['latin'],
-  weight: ['400', '500', '600', '700'],
-  variable: '--font-sans',
-  display: 'swap',
-});
-
-const mono = JetBrains_Mono({
-  subsets: ['latin'],
-  weight: ['400', '500'],
-  variable: '--font-mono',
+  variable: '--font-inter',
   display: 'swap',
 });
 
 export const metadata: Metadata = {
-  title: 'Mnemos — Personal Memory Operating System',
+  title: 'Recall — Your life, remembered.',
   description:
-    'Your life. Your memory. Your intelligence. Your data. Privacy-first ambient AI personal memory vault with Obsidian, Google Keep, Notion, and MCP integrations.',
+    'Private ambient personal memory that captures your conversations locally, distills your day, and connects seamlessly to Obsidian, Google Keep, Notion, and AI assistants.',
   manifest: '/manifest.json',
   icons: {
     icon: '/icon.svg',
@@ -36,12 +20,15 @@ export const metadata: Metadata = {
   appleWebApp: {
     capable: true,
     statusBarStyle: 'default',
-    title: 'Mnemos',
+    title: 'Recall',
   },
 };
 
 export const viewport: Viewport = {
-  themeColor: '#F7F5F0',
+  themeColor: [
+    { media: '(prefers-color-scheme: light)', color: '#F5F5F7' },
+    { media: '(prefers-color-scheme: dark)', color: '#000000' },
+  ],
   width: 'device-width',
   initialScale: 1,
 };
@@ -52,7 +39,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${serif.variable} ${sans.variable} ${mono.variable}`}>
+    <html lang="en" className={inter.variable}>
       <body>{children}</body>
     </html>
   );

@@ -545,7 +545,7 @@ export const SIMULATED_CONVERSATIONS = [
   {
     label: 'Startup Idea — Voice-First Morning Brief',
     transcript:
-      'You: Quick idea while walking — what if Mnemos generates a 60-second audio morning briefing at 7:30am summarizing yesterday’s unresolved commitments and who I am meeting today? That would pair naturally with smart earbuds without ever needing a separate pendant.',
+      'You: Quick idea while walking — what if Recall generates a 60-second audio morning briefing at 7:30am summarizing yesterday’s unresolved commitments and who I am meeting today? That would pair naturally with AirPods or earbuds without ever needing a separate pendant.',
   },
   {
     label: 'Background Cafe / Podcast Noise (Auto-Filter Test)',

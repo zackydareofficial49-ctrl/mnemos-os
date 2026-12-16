@@ -36,15 +36,15 @@ export function generateObsidianDailyNote(
   const lines: string[] = [
     '---',
     `date: ${dateKey}`,
-    'source: mnemos-personal-memory-os',
+    'source: recall-personal-memory-os',
     'encrypted_origin: true',
     `memories_count: ${dayMemories.length}`,
-    `tags: [${['daily-review', 'mnemos', ...allTags].map((t) => `"${t}"`).join(', ')}]`,
+    `tags: [${['daily-review', 'recall', ...allTags].map((t) => `"${t}"`).join(', ')}]`,
     '---',
     '',
     `# Daily Memory Review — ${dateKey}`,
     '',
-    `> [!summary] Mnemos Day Snapshot`,
+    `> [!summary] Recall Day Snapshot`,
     `> Captured **${dayMemories.length} significant moments**${backlogMemories.length ? ` (${backlogMemories.length} filtered to deep backlog)` : ''} and tracking **${commitments.filter((c) => !c.completed).length} open commitments**.`,
     '',
     '## Significant Moments',
@@ -118,7 +118,7 @@ export async function syncDirectlyToObsidianFolder(
   }
 
   const rootHandle = await win.showDirectoryPicker({ mode: 'readwrite' });
-  const dailyFolderName = state.connectors.obsidian.dailyFolder || 'Daily-Memories';
+  const dailyFolderName = state.connectors.obsidian.dailyFolder || 'Recall-Daily';
   const dailyDir = await rootHandle.getDirectoryHandle(dailyFolderName, { create: true });
 
   const dateKeys = Array.from(new Set(state.memories.map((m) => m.dateKey))).sort().reverse();
@@ -139,10 +139,10 @@ export async function syncDirectlyToObsidianFolder(
   }
 
   // Write Index MOC
-  const mocHandle = await dailyDir.getFileHandle('_Mnemos-Index.md', { create: true });
+  const mocHandle = await dailyDir.getFileHandle('_Recall-Index.md', { create: true });
   const mocWritable = await mocHandle.createWritable();
   const mocLines = [
-    '# Mnemos Personal Memory Index',
+    '# Recall Personal Memory Index',
     '',
     `Last synced: ${new Date().toISOString()}`,
     '',
@@ -159,7 +159,7 @@ export async function syncDirectlyToObsidianFolder(
 
 export async function downloadObsidianVaultZip(state: VaultState): Promise<void> {
   const zip = new JSZip();
-  const folderName = state.connectors.obsidian.dailyFolder || 'Daily-Memories';
+  const folderName = state.connectors.obsidian.dailyFolder || 'Recall-Daily';
   const folder = zip.folder(folderName);
   const dateKeys = Array.from(new Set(state.memories.map((m) => m.dateKey))).sort().reverse();
 
@@ -174,9 +174,9 @@ export async function downloadObsidianVaultZip(state: VaultState): Promise<void>
   }
 
   folder?.file(
-    '_Mnemos-Index.md',
+    '_Recall-Index.md',
     [
-      '# Mnemos Personal Memory Vault (Obsidian MOC)',
+      '# Recall Personal Memory Vault (Obsidian MOC)',
       '',
       `Exported: ${new Date().toISOString()}`,
       '',
@@ -191,15 +191,11 @@ export async function downloadObsidianVaultZip(state: VaultState): Promise<void>
   );
 
   const blob = await zip.generateAsync({ type: 'blob' });
-  triggerBlobDownload(blob, `mnemos-obsidian-vault-${new Date().toISOString().slice(0, 10)}.zip`);
+  triggerBlobDownload(blob, `recall-obsidian-vault-${new Date().toISOString().slice(0, 10)}.zip`);
 }
 
 /**
  * GOOGLE KEEP / GOOGLE NOTES CONNECTOR
- * Supports:
- * 1. Google Keep Takeout JSON importer (parses real Google Takeout Keep exports!)
- * 2. Keep-formatted note & checklist payload generator
- * 3. Google Apps Script Webhook Bridge (copyable script to sync into Google Keep/Docs/Tasks)
  */
 
 export interface KeepTakeoutNote {
@@ -255,7 +251,7 @@ export function formatForGoogleKeep(
   const open = commitments.filter((c) => !c.completed);
 
   const lines = [
-    `MNEMOS DAILY RECAP — ${dateKey}`,
+    `RECALL DAILY RECAP — ${dateKey}`,
     '',
     'SIGNIFICANT MOMENTS:',
     ...dayMemories.map((m) => `• [${m.timeLabel}] ${m.title}\n  ${m.summary}`),
@@ -263,7 +259,7 @@ export function formatForGoogleKeep(
     'OUTSTANDING COMMITMENTS:',
     ...open.map((c) => `☐ ${c.text}${c.dueLabel ? ` (${c.dueLabel})` : ''}`),
     '',
-    '#mnemos #daily-recap',
+    '#recall #daily-recap',
   ];
 
   return lines.join('\n');
@@ -271,12 +267,12 @@ export function formatForGoogleKeep(
 
 export function getGoogleAppsScriptBridgeSnippet(): string {
   return `// Paste into script.google.com → Deploy as Web App (Anyone with link)
-// Receives Mnemos Daily Recaps & Commitments into Google Docs + Google Tasks
+// Receives Recall Daily Recaps & Commitments into Google Docs + Google Tasks
 function doPost(e) {
   var payload = JSON.parse(e.postData.contents);
-  var doc = DocumentApp.create("Mnemos Recap - " + payload.dateKey);
+  var doc = DocumentApp.create("Recall Recap - " + payload.dateKey);
   var body = doc.getBody();
-  body.appendParagraph("Mnemos Personal Memory Recap (" + payload.dateKey + ")")
+  body.appendParagraph("Recall Daily Summary (" + payload.dateKey + ")")
       .setHeading(DocumentApp.ParagraphHeading.HEADING1);
   body.appendParagraph(payload.keepFormattedText);
   return ContentService.createTextOutput(JSON.stringify({
@@ -293,9 +289,9 @@ export function buildGoogleCalendarUrl(commitment: CommitmentItem): string {
   const targetDate = (commitment.dueDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: `[Mnemos] ${commitment.text}`,
+    text: `[Recall] ${commitment.text}`,
     dates: `${targetDate}T090000Z/${targetDate}T093000Z`,
-    details: `Captured automatically by Mnemos Personal Memory OS.${commitment.person ? ` Participant: ${commitment.person}.` : ''}`,
+    details: `Captured automatically by Recall.${commitment.person ? ` Participant: ${commitment.person}.` : ''}`,
   });
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
@@ -306,26 +302,26 @@ export function downloadCommitmentsIcs(commitments: CommitmentItem[]): void {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Mnemos Personal Memory OS//EN',
+    'PRODID:-//Recall Personal Memory//EN',
   ];
 
   for (const c of open) {
     const dt = (c.dueDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
     lines.push(
       'BEGIN:VEVENT',
-      `UID:${c.id}@mnemos.local`,
+      `UID:${c.id}@recall.local`,
       `DTSTAMP:${nowStamp}`,
       `DTSTART:${dt}T090000Z`,
       `DTEND:${dt}T093000Z`,
       `SUMMARY:${c.text.replace(/[,;]/g, ' ')}`,
-      `DESCRIPTION:Captured by Mnemos Personal Memory OS`,
+      `DESCRIPTION:Captured by Recall`,
       'END:VEVENT'
     );
   }
 
   lines.push('END:VCALENDAR');
   const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
-  triggerBlobDownload(blob, `mnemos-commitments-${new Date().toISOString().slice(0, 10)}.ics`);
+  triggerBlobDownload(blob, `recall-commitments-${new Date().toISOString().slice(0, 10)}.ics`);
 }
 
 export function triggerBlobDownload(blob: Blob, filename: string): void {

@@ -13,7 +13,13 @@ import {
 } from 'lucide-react';
 import { processTranscriptLocally } from '@/lib/intelligence';
 import { loadVault, resetVaultToEmpty, saveVault, VaultMeta } from '@/lib/vault';
-import { CommitmentItem, ConnectorState, MemoryEntry, PrivacySettings, VaultState } from '@/types/memory';
+import {
+  CommitmentItem,
+  ConnectorState,
+  MemoryEntry,
+  PrivacySettings,
+  VaultState,
+} from '@/types/memory';
 import { AmbientCaptureBar } from './AmbientCaptureBar';
 import { ConnectorsView } from './ConnectorsView';
 import { PrivacyView } from './PrivacyView';
@@ -23,7 +29,7 @@ import { VaultView } from './VaultView';
 
 type ViewId = 'today' | 'vault' | 'reflect' | 'connectors' | 'privacy';
 
-export function MnemosApp() {
+export function RecallApp() {
   const [vault, setVault] = useState<VaultState | null>(null);
   const [meta, setMeta] = useState<VaultMeta | null>(null);
   const [isLocked, setIsLocked] = useState(false);
@@ -35,7 +41,7 @@ export function MnemosApp() {
   const [focusedMemoryId, setFocusedMemoryId] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
-      const saved = window.localStorage.getItem('mnemos_theme');
+      const saved = window.localStorage.getItem('recall_theme');
       if (saved === 'dark' || saved === 'light') return saved;
     }
     return 'light';
@@ -48,18 +54,16 @@ export function MnemosApp() {
 
   useEffect(() => {
     if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 3800);
+    const t = window.setTimeout(() => setToast(null), 3600);
     return () => window.clearTimeout(t);
   }, [toast]);
 
-  // Register PWA Service Worker
   useEffect(() => {
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('/sw.js').catch(() => {});
     }
   }, []);
 
-  // Sync theme attribute to DOM
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
@@ -67,11 +71,9 @@ export function MnemosApp() {
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
     setTheme(next);
-    document.documentElement.setAttribute('data-theme', next);
-    window.localStorage.setItem('mnemos_theme', next);
+    window.localStorage.setItem('recall_theme', next);
   };
 
-  // Load Encrypted IndexedDB Vault
   useEffect(() => {
     let mounted = true;
     loadVault()
@@ -86,7 +88,7 @@ export function MnemosApp() {
         }
       })
       .catch(() => {
-        if (mounted) notify('Could not initialize local IndexedDB vault.');
+        if (mounted) notify('Could not initialize local encrypted vault.');
       });
     return () => {
       mounted = false;
@@ -113,7 +115,7 @@ export function MnemosApp() {
         setMeta(res.meta);
         setIsLocked(false);
         setUnlockInput('');
-        notify('Vault decrypted locally.');
+        notify('Vault unlocked locally.');
       }
     } catch {
       setUnlockError('Incorrect passphrase. AES-GCM authentication failed.');
@@ -123,10 +125,18 @@ export function MnemosApp() {
   const handleIngestTranscript = useCallback(
     async (
       text: string,
-      options?: { source?: 'ambient-mic' | 'quick-note' | 'simulated'; customTitle?: string; durationSec?: number }
+      options?: {
+        source?: 'ambient-mic' | 'quick-note' | 'simulated';
+        customTitle?: string;
+        durationSec?: number;
+      }
     ) => {
       if (!vault) return;
-      const { memory, extractedCommitments } = processTranscriptLocally(text, vault.privacy, options);
+      const { memory, extractedCommitments } = processTranscriptLocally(
+        text,
+        vault.privacy,
+        options
+      );
       const next: VaultState = {
         ...vault,
         memories: [memory, ...vault.memories],
@@ -135,13 +145,13 @@ export function MnemosApp() {
       await persistVault(next);
 
       const extras: string[] = [];
-      if (memory.category === 'backlog') extras.push('routed to Deep Backlog');
+      if (memory.category === 'backlog') extras.push('routed to Backlog');
       if (extractedCommitments.length > 0)
-        extras.push(`${extractedCommitments.length} commitment(s) extracted`);
+        extras.push(`${extractedCommitments.length} commitment(s)`);
       if (memory.redactions.length > 0) extras.push(`${memory.redactions.length} PII redacted`);
 
       notify(
-        `Encrypted & saved "${memory.title.slice(0, 42)}"${extras.length ? ` (${extras.join(', ')})` : ''}.`
+        `Saved "${memory.title.slice(0, 40)}"${extras.length ? ` · ${extras.join(', ')}` : ''}`
       );
     },
     [vault, persistVault, notify]
@@ -150,13 +160,12 @@ export function MnemosApp() {
   const handleToggleCommitment = useCallback(
     async (id: string) => {
       if (!vault) return;
-      const next: VaultState = {
+      await persistVault({
         ...vault,
         commitments: vault.commitments.map((c) =>
           c.id === id ? { ...c, completed: !c.completed } : c
         ),
-      };
-      await persistVault(next);
+      });
     },
     [vault, persistVault]
   );
@@ -173,7 +182,7 @@ export function MnemosApp() {
         syncedTo: [],
       };
       await persistVault({ ...vault, commitments: [item, ...vault.commitments] });
-      notify('Commitment added to local vault.');
+      notify('Added to commitments.');
     },
     [vault, persistVault, notify]
   );
@@ -185,7 +194,7 @@ export function MnemosApp() {
         ...vault,
         memories: vault.memories.filter((m) => m.id !== id),
       });
-      notify('Memory permanently deleted from encrypted vault.');
+      notify('Memory deleted from vault.');
     },
     [vault, persistVault, notify]
   );
@@ -223,7 +232,7 @@ export function MnemosApp() {
         commitments: [...commitments, ...vault.commitments],
       });
       notify(
-        `Imported ${memories.length} note(s) and ${commitments.length} checklist task(s) from ${sourceLabel}.`
+        `Imported ${memories.length} note(s) and ${commitments.length} task(s) from ${sourceLabel}.`
       );
     },
     [vault, persistVault, notify]
@@ -238,7 +247,7 @@ export function MnemosApp() {
       };
       setActivePassphrase(passphrase);
       await persistVault(next, passphrase);
-      notify('Vault re-encrypted with your AES-256-GCM master passphrase.');
+      notify('Vault encrypted with your master passphrase.');
     },
     [vault, persistVault, notify]
   );
@@ -246,12 +255,19 @@ export function MnemosApp() {
   const handleResetVault = useCallback(async () => {
     const cleared = await resetVaultToEmpty(vault?.privacy);
     setVault(cleared);
-    notify('Local encrypted vault cleared.');
+    notify('Local vault cleared.');
   }, [vault, notify]);
+
+  const navigateTo = useCallback((view: ViewId) => {
+    setActiveView(view);
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   const jumpToMemory = (memoryId: string) => {
     setFocusedMemoryId(memoryId);
-    setActiveView('vault');
+    navigateTo('vault');
   };
 
   if (isLocked) {
@@ -266,30 +282,30 @@ export function MnemosApp() {
           zIndex: 1,
         }}
       >
-        <div className="modal-card" style={{ maxWidth: 420, textAlign: 'center' }}>
-          <div className="brand-mark" style={{ margin: '0 auto 14px', width: 42, height: 42 }}>
-            <Lock size={19} color="#F7F5F0" />
+        <div className="sheet-card" style={{ maxWidth: 400, textAlign: 'center' }}>
+          <div className="brand-squircle" style={{ margin: '0 auto 16px', width: 48, height: 48 }}>
+            <Lock size={21} color="#FFFFFF" />
           </div>
-          <h1 className="page-title" style={{ fontSize: 30, marginBottom: 6 }}>
-            Mnemos Vault Locked
+          <h1 className="large-title" style={{ fontSize: 28, marginBottom: 6 }}>
+            Recall is Locked
           </h1>
-          <p style={{ fontSize: 13.8, color: 'var(--ink-secondary)', marginTop: 0 }}>
-            Enter your master passphrase to decrypt your local IndexedDB memory archive.
+          <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
+            Enter your master passphrase to decrypt your local vault.
           </p>
           <form onSubmit={handleUnlock} style={{ display: 'grid', gap: 10, marginTop: 18 }}>
             <input
               type="password"
               className="input"
-              placeholder="Master passphrase"
+              placeholder="Passphrase"
               value={unlockInput}
               onChange={(e) => setUnlockInput(e.target.value)}
               autoFocus
             />
             {unlockError && (
-              <div style={{ fontSize: 12.5, color: 'var(--accent-live)' }}>{unlockError}</div>
+              <div style={{ fontSize: 13, color: 'var(--sys-red)' }}>{unlockError}</div>
             )}
             <button type="submit" className="btn btn-primary">
-              Decrypt Vault Locally
+              Unlock Locally
             </button>
           </form>
         </div>
@@ -304,11 +320,11 @@ export function MnemosApp() {
           minHeight: '100vh',
           display: 'grid',
           placeItems: 'center',
-          color: 'var(--ink-secondary)',
-          fontSize: 14,
+          color: 'var(--label-secondary)',
+          fontSize: 14.5,
         }}
       >
-        Decrypting local memory vault…
+        Opening Recall…
       </main>
     );
   }
@@ -316,90 +332,94 @@ export function MnemosApp() {
   const navItems: Array<{
     id: ViewId;
     label: string;
+    shortLabel: string;
     icon: React.ReactNode;
-    badge?: string | number;
+    badge?: number;
   }> = [
     {
       id: 'today',
       label: 'Today',
-      icon: <SunMedium size={17} />,
+      shortLabel: 'Today',
+      icon: <SunMedium size={18} />,
       badge: vault.commitments.filter((c) => !c.completed).length,
     },
     {
       id: 'vault',
-      label: 'Memory Vault',
-      icon: <Archive size={17} />,
+      label: 'Vault',
+      shortLabel: 'Vault',
+      icon: <Archive size={18} />,
       badge: vault.memories.length,
     },
-    { id: 'reflect', label: 'Reflect & Ask', icon: <Sparkles size={17} /> },
-    { id: 'connectors', label: 'Connectors & MCP', icon: <Cable size={17} /> },
-    { id: 'privacy', label: 'Privacy & Vault', icon: <Shield size={17} /> },
+    { id: 'reflect', label: 'Ask Recall', shortLabel: 'Ask', icon: <Sparkles size={18} /> },
+    { id: 'connectors', label: 'Connectors', shortLabel: 'Sync', icon: <Cable size={18} /> },
+    { id: 'privacy', label: 'Privacy', shortLabel: 'Privacy', icon: <Shield size={18} /> },
   ];
 
   return (
-    <div className="mnemos-shell">
-      {/* Desktop Left Navigation Rail */}
-      <aside className="mnemos-rail" aria-label="Primary navigation">
+    <div className="apple-shell">
+      {/* macOS Frosted Liquid Glass Sidebar */}
+      <aside className="apple-sidebar" aria-label="Primary navigation">
         <div>
           <div className="brand-lockup">
-            <div className="brand-mark">
-              <div className="brand-dot" />
+            <div className="brand-squircle">
+              <div className="brand-ring">
+                <div className="brand-core" />
+              </div>
             </div>
             <div>
-              <div className="brand-name">Mnemos</div>
-              <div className="brand-sub">Personal Memory OS</div>
+              <div className="brand-name">Recall</div>
+              <div className="brand-tagline">Your life, remembered.</div>
             </div>
           </div>
 
-          <nav className="rail-nav">
+          <div className="sidebar-section-label">Library</div>
+          <nav className="sidebar-nav">
             {navItems.map((item) => (
               <button
                 key={item.id}
                 id={`nav-${item.id}`}
                 type="button"
-                className={`rail-link ${activeView === item.id ? 'active' : ''}`}
-                onClick={() => setActiveView(item.id)}
+                className={`sidebar-item ${activeView === item.id ? 'active' : ''}`}
+                onClick={() => navigateTo(item.id)}
               >
-                <span className="rail-link-left">
+                <span className="sidebar-item-left">
                   {item.icon}
                   {item.label}
                 </span>
-                {item.badge !== undefined && <span className="rail-badge">{item.badge}</span>}
+                {item.badge !== undefined && <span className="sidebar-count">{item.badge}</span>}
               </button>
             ))}
           </nav>
         </div>
 
-        <div className="rail-footer">
-          <div className="vault-status-pill">
+        <div className="sidebar-footer">
+          <div className="encryption-badge">
             <Lock size={13} />
-            AES-256-GCM · Local Vault
+            On-Device AES-256
           </div>
-          {meta && <div className="vault-fingerprint">SHA {meta.fingerprint}</div>}
-          <div className="rail-utility-row">
-            <button
-              id="theme-toggle-btn"
-              type="button"
-              className="btn btn-sm"
-              style={{ flex: 1 }}
-              onClick={toggleTheme}
-            >
-              {theme === 'light' ? <Moon size={13} /> : <Sun size={13} />}
-              {theme === 'light' ? 'Espresso' : 'Parchment'}
-            </button>
-          </div>
+          {meta && <div className="vault-sha">SHA {meta.fingerprint}</div>}
+          <button
+            id="theme-toggle-btn"
+            type="button"
+            className="btn btn-sm"
+            style={{ width: '100%' }}
+            onClick={toggleTheme}
+          >
+            {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
+            {theme === 'light' ? 'Dark Appearance' : 'Light Appearance'}
+          </button>
         </div>
       </aside>
 
       {/* Main Content Workspace */}
-      <div className="mnemos-main">
+      <div className="apple-main">
         <AmbientCaptureBar
           privacy={vault.privacy}
           onIngestTranscript={handleIngestTranscript}
           onNotify={notify}
         />
 
-        <main className="mnemos-content">
+        <main className="apple-content">
           {activeView === 'today' && (
             <TodayView
               memories={vault.memories}
@@ -463,23 +483,23 @@ export function MnemosApp() {
         </main>
       </div>
 
-      {/* Mobile PWA Bottom Navigation */}
-      <nav className="mobile-nav" aria-label="Mobile navigation">
+      {/* Floating Liquid Glass Mobile Tab Bar */}
+      <nav className="mobile-glass-bar" aria-label="Mobile navigation">
         {navItems.map((item) => (
           <button
             key={item.id}
             type="button"
-            className={`mobile-nav-btn ${activeView === item.id ? 'active' : ''}`}
+            className={`mobile-tab-btn ${activeView === item.id ? 'active' : ''}`}
             onClick={() => setActiveView(item.id)}
           >
             {item.icon}
-            <span>{item.label.split(' ')[0]}</span>
+            <span>{item.shortLabel}</span>
           </button>
         ))}
       </nav>
 
       {toast && (
-        <div className="toast" role="status" aria-live="polite">
+        <div className="apple-toast" role="status" aria-live="polite">
           {toast}
         </div>
       )}

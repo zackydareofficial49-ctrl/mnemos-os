@@ -60,6 +60,6 @@ export function sanitizeMemoryForAgent(
     tags: memory.tags,
     rawTranscript: permissions.shareRawTranscripts
       ? memory.rawTranscript
-      : '[Withheld by Mnemos Privacy Policy — raw transcripts disabled for external AI agents]',
+      : '[Withheld by Recall Privacy Policy — raw transcripts disabled for external AI agents]',
   };
 }
