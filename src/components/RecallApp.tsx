@@ -2,13 +2,12 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Archive,
-  BookOpen,
-  Cable,
+  Activity,
   Lock,
   Moon,
   Network,
-  Shield,
+  ShieldCheck,
+  SlidersHorizontal,
   Sparkles,
   Sun,
   SunMedium,
@@ -23,25 +22,27 @@ import {
   VaultState,
 } from '@/types/memory';
 import { AmbientCaptureBar } from './AmbientCaptureBar';
-import { ConnectorsView } from './ConnectorsView';
-import { EvolutionView } from './EvolutionView';
+import { AccountInfo, AppsAndBillingView } from './AppsAndBillingView';
 import { GraphView } from './GraphView';
-import { PrivacyView } from './PrivacyView';
+import { MyDataView } from './MyDataView';
 import { ReflectView } from './ReflectView';
 import { TodayView } from './TodayView';
-import { VaultView } from './VaultView';
 
-type ViewId = 'today' | 'graph' | 'evolution' | 'vault' | 'reflect' | 'connectors' | 'privacy';
+type ViewId = 'today' | 'graph' | 'data' | 'ask' | 'hub';
 
 export function RecallApp() {
   const [vault, setVault] = useState<VaultState | null>(null);
   const [meta, setMeta] = useState<VaultMeta | null>(null);
+  const [account, setAccount] = useState<AccountInfo | null>(null);
   const [isLocked, setIsLocked] = useState(false);
   const [activePassphrase, setActivePassphrase] = useState<string | undefined>(undefined);
   const [unlockInput, setUnlockInput] = useState('');
   const [unlockError, setUnlockError] = useState('');
 
   const [activeView, setActiveView] = useState<ViewId>('today');
+  const [hubInitialTab, setHubInitialTab] = useState<'apps' | 'pro' | 'security' | 'advanced'>(
+    'apps'
+  );
   const [focusedMemoryId, setFocusedMemoryId] = useState<string | null>(null);
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
@@ -72,6 +73,16 @@ export function RecallApp() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
+  // Load current authenticated user session if present
+  useEffect(() => {
+    fetch('/api/auth')
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.authenticated && d.user) setAccount(d.user);
+      })
+      .catch(() => {});
+  }, []);
+
   const toggleTheme = () => {
     const next = theme === 'light' ? 'dark' : 'light';
     setTheme(next);
@@ -92,7 +103,7 @@ export function RecallApp() {
         }
       })
       .catch(() => {
-        if (mounted) notify('Could not initialize local encrypted vault.');
+        if (mounted) notify('Could not open local memory vault.');
       });
     return () => {
       mounted = false;
@@ -119,10 +130,10 @@ export function RecallApp() {
         setMeta(res.meta);
         setIsLocked(false);
         setUnlockInput('');
-        notify('Vault unlocked locally.');
+        notify('Recall unlocked.');
       }
     } catch {
-      setUnlockError('Incorrect passphrase. AES-GCM authentication failed.');
+      setUnlockError('Incorrect passcode. Please try again.');
     }
   };
 
@@ -148,14 +159,24 @@ export function RecallApp() {
       };
       await persistVault(next);
 
+      // Log structured tracking event silently
+      fetch('/api/tracking', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          eventType: 'memory.captured',
+          sourceApp: options?.source || 'recall',
+          durationSec: memory.durationSec,
+          payload: { category: memory.category, tags: memory.tags },
+        }),
+      }).catch(() => {});
+
       const extras: string[] = [];
-      if (memory.category === 'backlog') extras.push('routed to Backlog');
-      if (extractedCommitments.length > 0)
-        extras.push(`${extractedCommitments.length} commitment(s)`);
-      if (memory.redactions.length > 0) extras.push(`${memory.redactions.length} PII redacted`);
+      if (extractedCommitments.length > 0) extras.push(`${extractedCommitments.length} promise(s)`);
+      if (memory.redactions.length > 0) extras.push('private info hidden');
 
       notify(
-        `Added to graph: "${memory.title.slice(0, 38)}"${extras.length ? ` · ${extras.join(', ')}` : ''}`
+        `Saved "${memory.title.slice(0, 38)}"${extras.length ? ` · ${extras.join(', ')}` : ''}`
       );
     },
     [vault, persistVault, notify]
@@ -186,7 +207,7 @@ export function RecallApp() {
         syncedTo: [],
       };
       await persistVault({ ...vault, commitments: [item, ...vault.commitments] });
-      notify('Added to commitments.');
+      notify('Added to promises.');
     },
     [vault, persistVault, notify]
   );
@@ -198,7 +219,7 @@ export function RecallApp() {
         ...vault,
         memories: vault.memories.filter((m) => m.id !== id),
       });
-      notify('Memory deleted from vault.');
+      notify('Deleted from your memory.');
     },
     [vault, persistVault, notify]
   );
@@ -235,9 +256,7 @@ export function RecallApp() {
         memories: [...memories, ...vault.memories],
         commitments: [...commitments, ...vault.commitments],
       });
-      notify(
-        `Imported ${memories.length} note(s) and ${commitments.length} task(s) from ${sourceLabel}.`
-      );
+      notify(`Imported ${memories.length} note(s) from ${sourceLabel}.`);
     },
     [vault, persistVault, notify]
   );
@@ -251,7 +270,7 @@ export function RecallApp() {
       };
       setActivePassphrase(passphrase);
       await persistVault(next, passphrase);
-      notify('Vault encrypted with your master passphrase.');
+      notify('Passcode lock enabled.');
     },
     [vault, persistVault, notify]
   );
@@ -259,7 +278,7 @@ export function RecallApp() {
   const handleResetVault = useCallback(async () => {
     const cleared = await resetVaultToEmpty(vault?.privacy);
     setVault(cleared);
-    notify('Local vault cleared.');
+    notify('All local memories cleared.');
   }, [vault, notify]);
 
   const navigateTo = useCallback((view: ViewId) => {
@@ -269,9 +288,17 @@ export function RecallApp() {
     }
   }, []);
 
+  const openHub = useCallback(
+    (initial: 'apps' | 'pro' | 'security' | 'advanced') => {
+      setHubInitialTab(initial);
+      navigateTo('hub');
+    },
+    [navigateTo]
+  );
+
   const jumpToMemory = (memoryId: string) => {
     setFocusedMemoryId(memoryId);
-    navigateTo('vault');
+    navigateTo('data');
   };
 
   if (isLocked) {
@@ -286,7 +313,7 @@ export function RecallApp() {
           zIndex: 1,
         }}
       >
-        <div className="sheet-card" style={{ maxWidth: 400, textAlign: 'center' }}>
+        <div className="sheet-card" style={{ maxWidth: 390, textAlign: 'center' }}>
           <div className="brand-squircle" style={{ margin: '0 auto 16px', width: 48, height: 48 }}>
             <Lock size={21} color="#FFFFFF" />
           </div>
@@ -294,13 +321,13 @@ export function RecallApp() {
             Recall is Locked
           </h1>
           <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
-            Enter your master passphrase to decrypt your local vault.
+            Enter your passcode to view your private memories.
           </p>
           <form onSubmit={handleUnlock} style={{ display: 'grid', gap: 10, marginTop: 18 }}>
             <input
               type="password"
               className="input"
-              placeholder="Passphrase"
+              placeholder="Passcode"
               value={unlockInput}
               onChange={(e) => setUnlockInput(e.target.value)}
               autoFocus
@@ -309,7 +336,7 @@ export function RecallApp() {
               <div style={{ fontSize: 13, color: 'var(--sys-red)' }}>{unlockError}</div>
             )}
             <button type="submit" className="btn btn-primary">
-              Unlock Locally
+              Unlock
             </button>
           </form>
         </div>
@@ -333,7 +360,8 @@ export function RecallApp() {
     );
   }
 
-  const libraryNav: Array<{
+  // Ultra-clean 5-item consumer navigation (zero technical clutter)
+  const navItems: Array<{
     id: ViewId;
     label: string;
     shortLabel: string;
@@ -349,44 +377,35 @@ export function RecallApp() {
     },
     {
       id: 'graph',
-      label: 'Knowledge Graph',
-      shortLabel: 'Graph',
+      label: 'Memory Map',
+      shortLabel: 'Map',
       icon: <Network size={18} />,
     },
     {
-      id: 'evolution',
-      label: 'Life & Evolution',
-      shortLabel: 'Life',
-      icon: <BookOpen size={18} />,
-    },
-    {
-      id: 'vault',
-      label: 'Vault',
-      shortLabel: 'Vault',
-      icon: <Archive size={18} />,
+      id: 'data',
+      label: 'My Data',
+      shortLabel: 'Data',
+      icon: <Activity size={18} />,
       badge: vault.memories.length,
     },
     {
-      id: 'reflect',
+      id: 'ask',
       label: 'Ask Recall',
       shortLabel: 'Ask',
       icon: <Sparkles size={18} />,
     },
-  ];
-
-  const systemNav: Array<{
-    id: ViewId;
-    label: string;
-    icon: React.ReactNode;
-  }> = [
-    { id: 'connectors', label: 'Connectors & MCP', icon: <Cable size={18} /> },
-    { id: 'privacy', label: 'Privacy & Vault', icon: <Shield size={18} /> },
+    {
+      id: 'hub',
+      label: 'Apps & Pro',
+      shortLabel: 'Apps',
+      icon: <SlidersHorizontal size={18} />,
+    },
   ];
 
   return (
     <div className="apple-shell">
-      {/* macOS Frosted Liquid Glass Sidebar */}
-      <aside className="apple-sidebar" aria-label="Primary navigation">
+      {/* Ultra-Clean Frosted Glass Sidebar */}
+      <aside className="apple-sidebar" aria-label="Main navigation">
         <div>
           <div className="brand-lockup">
             <div className="brand-squircle">
@@ -396,13 +415,12 @@ export function RecallApp() {
             </div>
             <div>
               <div className="brand-name">Recall</div>
-              <div className="brand-tagline">Your existence, interconnected.</div>
+              <div className="brand-tagline">Your life, remembered.</div>
             </div>
           </div>
 
-          <div className="sidebar-section-label">Knowledge</div>
-          <nav className="sidebar-nav" style={{ marginBottom: 18 }}>
-            {libraryNav.map((item) => (
+          <nav className="sidebar-nav">
+            {navItems.map((item) => (
               <button
                 key={item.id}
                 id={`nav-${item.id}`}
@@ -418,32 +436,31 @@ export function RecallApp() {
               </button>
             ))}
           </nav>
-
-          <div className="sidebar-section-label">Infrastructure</div>
-          <nav className="sidebar-nav">
-            {systemNav.map((item) => (
-              <button
-                key={item.id}
-                id={`nav-${item.id}`}
-                type="button"
-                className={`sidebar-item ${activeView === item.id ? 'active' : ''}`}
-                onClick={() => navigateTo(item.id)}
-              >
-                <span className="sidebar-item-left">
-                  {item.icon}
-                  {item.label}
-                </span>
-              </button>
-            ))}
-          </nav>
         </div>
 
         <div className="sidebar-footer">
-          <div className="encryption-badge">
-            <Lock size={13} />
-            On-Device AES-256
-          </div>
-          {meta && <div className="vault-sha">SHA {meta.fingerprint}</div>}
+          <button
+            id="sidebar-account-btn"
+            type="button"
+            className="encryption-badge"
+            style={{
+              border: 'none',
+              width: '100%',
+              justifyContent: 'space-between',
+              background: account?.plan === 'pro' ? 'var(--sys-blue-soft)' : 'var(--sys-green-soft)',
+              color: account?.plan === 'pro' ? 'var(--sys-blue)' : 'var(--sys-green-text)',
+            }}
+            onClick={() => openHub(account ? 'pro' : 'security')}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+              <ShieldCheck size={14} />
+              {account ? account.name : 'Private Vault'}
+            </span>
+            <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase' }}>
+              {account?.plan === 'pro' ? 'Pro' : 'Free'}
+            </span>
+          </button>
+
           <button
             id="theme-toggle-btn"
             type="button"
@@ -452,7 +469,7 @@ export function RecallApp() {
             onClick={toggleTheme}
           >
             {theme === 'light' ? <Moon size={14} /> : <Sun size={14} />}
-            {theme === 'light' ? 'Dark Appearance' : 'Light Appearance'}
+            {theme === 'light' ? 'Dark Mode' : 'Light Mode'}
           </button>
         </div>
       </aside>
@@ -472,11 +489,13 @@ export function RecallApp() {
               commitments={vault.commitments}
               onToggleCommitment={handleToggleCommitment}
               onAddCommitment={handleAddCommitment}
+              onOpenGraph={() => navigateTo('graph')}
+              onOpenData={() => navigateTo('data')}
+              onOpenApps={() => openHub('apps')}
               onOpenVault={(memId) => {
                 if (memId) setFocusedMemoryId(memId);
-                navigateTo('vault');
+                navigateTo('data');
               }}
-              onOpenConnectors={() => navigateTo('connectors')}
               onNotify={notify}
             />
           )}
@@ -485,27 +504,19 @@ export function RecallApp() {
             <GraphView memories={vault.memories} onOpenMemory={jumpToMemory} />
           )}
 
-          {activeView === 'evolution' && (
-            <EvolutionView
-              memories={vault.memories}
-              commitments={vault.commitments}
-              onOpenMemory={jumpToMemory}
-              onOpenGraph={() => navigateTo('graph')}
-            />
-          )}
-
-          {activeView === 'vault' && (
-            <VaultView
-              memories={vault.memories}
-              commitments={vault.commitments}
+          {activeView === 'data' && (
+            <MyDataView
+              vault={vault}
               focusedMemoryId={focusedMemoryId}
               onClearFocus={() => setFocusedMemoryId(null)}
               onDeleteMemory={handleDeleteMemory}
+              onOpenGraph={() => navigateTo('graph')}
+              onOpenApps={() => openHub('apps')}
               onNotify={notify}
             />
           )}
 
-          {activeView === 'reflect' && (
+          {activeView === 'ask' && (
             <ReflectView
               memories={vault.memories}
               commitments={vault.commitments}
@@ -514,21 +525,17 @@ export function RecallApp() {
             />
           )}
 
-          {activeView === 'connectors' && (
-            <ConnectorsView
+          {activeView === 'hub' && (
+            <AppsAndBillingView
+              key={hubInitialTab}
               vault={vault}
+              meta={meta}
+              account={account}
+              initialTab={hubInitialTab}
+              onAccountChanged={setAccount}
               onUpdateConnectors={handleUpdateConnectors}
               onUpdatePrivacy={handleUpdatePrivacy}
               onImportNotes={handleImportNotes}
-              onNotify={notify}
-            />
-          )}
-
-          {activeView === 'privacy' && (
-            <PrivacyView
-              vault={vault}
-              meta={meta}
-              onUpdatePrivacy={handleUpdatePrivacy}
               onEnablePassphrase={handleEnablePassphrase}
               onLockVaultNow={() => {
                 setVault(null);
@@ -544,7 +551,7 @@ export function RecallApp() {
 
       {/* Floating Liquid Glass Mobile Tab Bar */}
       <nav className="mobile-glass-bar" aria-label="Mobile navigation">
-        {libraryNav.map((item) => (
+        {navItems.map((item) => (
           <button
             key={item.id}
             type="button"

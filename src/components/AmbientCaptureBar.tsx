@@ -278,18 +278,16 @@ export function AmbientCaptureBar({
               {isListening ? `Stop · ${formatTimer(elapsedSec)}` : 'Listen'}
             </button>
 
-            <div className="vad-capsule" title="On-device Voice Activity Detection">
+            <div className="vad-capsule" title="Private voice capture">
               <canvas ref={canvasRef} width={86} height={20} className="waveform-canvas" />
               <span className="vad-label">
                 {isPausedPrivacy
-                  ? 'Privacy Pause Active'
+                  ? 'Paused · Private'
                   : isListening
                   ? vadActive
-                    ? 'Voice detected · Local'
+                    ? 'Hearing your voice…'
                     : 'Listening quietly'
-                  : privacy.localOnlyMode
-                  ? 'Private · On-Device AES-256'
-                  : 'Hybrid BYOK Ready'}
+                  : 'Private · Ready to listen'}
               </span>
             </div>
           </div>

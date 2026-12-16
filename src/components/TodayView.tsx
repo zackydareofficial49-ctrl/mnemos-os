@@ -8,15 +8,18 @@ import {
   ChevronDown,
   ChevronUp,
   Copy,
-  FileText,
+  Layers,
+  Network,
   Plus,
   ShieldCheck,
+  Sparkles,
 } from 'lucide-react';
 import {
   buildGoogleCalendarUrl,
   formatForGoogleKeep,
   generateObsidianDailyNote,
 } from '@/lib/connectors';
+import { buildKnowledgeGraph } from '@/lib/graph';
 import { CommitmentItem, MemoryEntry } from '@/types/memory';
 
 interface TodayViewProps {
@@ -24,8 +27,10 @@ interface TodayViewProps {
   commitments: CommitmentItem[];
   onToggleCommitment: (id: string) => void;
   onAddCommitment: (text: string, dueLabel?: string) => void;
+  onOpenGraph: () => void;
+  onOpenData: () => void;
+  onOpenApps: () => void;
   onOpenVault: (focusMemoryId?: string) => void;
-  onOpenConnectors: () => void;
   onNotify: (msg: string) => void;
 }
 
@@ -34,8 +39,10 @@ export function TodayView({
   commitments,
   onToggleCommitment,
   onAddCommitment,
+  onOpenGraph,
+  onOpenData,
+  onOpenApps,
   onOpenVault,
-  onOpenConnectors,
   onNotify,
 }: TodayViewProps) {
   const [expandedIds, setExpandedIds] = useState<Record<string, boolean>>({});
@@ -71,12 +78,14 @@ export function TodayView({
     [memories, todayKey]
   );
 
-  const stats = useMemo(() => {
-    const conversations = memories.filter((m) => m.category !== 'backlog').length;
-    const ideas = memories.filter((m) => m.category === 'idea').length;
-    const openCommitments = commitments.filter((c) => !c.completed).length;
-    return { conversations, ideas, openCommitments };
-  }, [memories, commitments]);
+  const graphStats = useMemo(() => buildKnowledgeGraph(memories), [memories]);
+
+  const totalHours = useMemo(() => {
+    const secs = memories.reduce((sum, m) => sum + (m.durationSec || 0), 0);
+    return (secs / 3600).toFixed(1);
+  }, [memories]);
+
+  const openCount = commitments.filter((c) => !c.completed).length;
 
   const toggleExpand = (id: string) => {
     setExpandedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -90,20 +99,18 @@ export function TodayView({
   };
 
   const copyForKeep = async () => {
-    const text = formatForGoogleKeep(todayKey, memories, commitments);
-    await navigator.clipboard.writeText(text);
-    onNotify('Daily recap copied for Google Keep.');
+    await navigator.clipboard.writeText(formatForGoogleKeep(todayKey, memories, commitments));
+    onNotify('Daily summary copied for Google Keep.');
   };
 
   const copyForObsidian = async () => {
-    const md = generateObsidianDailyNote(todayKey, memories, commitments, true);
-    await navigator.clipboard.writeText(md);
-    onNotify('Obsidian Markdown daily note copied.');
+    await navigator.clipboard.writeText(generateObsidianDailyNote(todayKey, memories, commitments, true));
+    onNotify('Daily note copied for Obsidian.');
   };
 
   return (
     <div>
-      {/* Apple Journal-Style Hero Summary */}
+      {/* Clean Selling-Point Hero Showcase */}
       <section className="hero-summary-card" aria-label="Daily overview">
         <div
           style={{
@@ -116,9 +123,10 @@ export function TodayView({
         >
           <div>
             <p className="eyebrow">{formattedDate}</p>
-            <h1 className="large-title">Your day in review</h1>
+            <h1 className="large-title">Never forget what matters.</h1>
             <p className="page-lead">
-              Meaningful conversations, ideas, and promises — distilled quietly on your device.
+              Recall quietly turns your daily conversations and ideas into a private, searchable
+              memory you can connect to any app.
             </p>
           </div>
 
@@ -129,39 +137,97 @@ export function TodayView({
               className="btn btn-tinted"
               onClick={() => setShowEveningRecap((v) => !v)}
             >
-              <FileText size={15} />
-              {showEveningRecap ? 'Hide Recap' : '9 PM Recap'}
+              <Sparkles size={15} />
+              {showEveningRecap ? 'Hide Summary' : 'Daily Summary'}
             </button>
             <button
-              id="explore-vault-btn"
+              id="explore-graph-hero-btn"
               type="button"
               className="btn btn-primary"
-              onClick={() => onOpenVault()}
+              onClick={onOpenGraph}
             >
-              Open Vault
+              Memory Map
               <ArrowRight size={15} />
             </button>
           </div>
         </div>
 
+        {/* 3 Strongest Selling Points — Interactive & Human */}
         <div className="hero-metrics-grid">
-          <div className="metric-tile">
-            <div className="metric-label">Memories</div>
-            <div className="metric-num">{stats.conversations}</div>
-            <div className="metric-sub">{todaySignificant.length} significant today</div>
-          </div>
-          <div className="metric-tile">
-            <div className="metric-label">Ideas</div>
-            <div className="metric-num">{stats.ideas}</div>
-            <div className="metric-sub">Indexed locally</div>
-          </div>
-          <div className="metric-tile">
-            <div className="metric-label">Commitments</div>
-            <div className="metric-num">{stats.openCommitments}</div>
-            <div className="metric-sub">
-              {commitments.filter((c) => c.completed).length} completed
+          <button
+            type="button"
+            className="metric-tile"
+            style={{ textAlign: 'left', border: '1px solid transparent', cursor: 'pointer' }}
+            onClick={onOpenData}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 6,
+              }}
+            >
+              <span className="metric-label" style={{ marginBottom: 0 }}>
+                Life Tracked
+              </span>
+              <Layers size={15} style={{ color: 'var(--sys-blue)' }} />
             </div>
-          </div>
+            <div className="metric-num">{memories.length}</div>
+            <div className="metric-sub">
+              {totalHours} hrs remembered · {openCount} open promises
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="metric-tile"
+            style={{ textAlign: 'left', border: '1px solid transparent', cursor: 'pointer' }}
+            onClick={onOpenGraph}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 6,
+              }}
+            >
+              <span className="metric-label" style={{ marginBottom: 0 }}>
+                Connected Map
+              </span>
+              <Network size={15} style={{ color: 'var(--sys-orange)' }} />
+            </div>
+            <div className="metric-num">{graphStats.nodes.length}</div>
+            <div className="metric-sub">
+              {graphStats.edges.length} links across people & ideas
+            </div>
+          </button>
+
+          <button
+            type="button"
+            className="metric-tile"
+            style={{ textAlign: 'left', border: '1px solid transparent', cursor: 'pointer' }}
+            onClick={onOpenApps}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 6,
+              }}
+            >
+              <span className="metric-label" style={{ marginBottom: 0 }}>
+                Private & Portable
+              </span>
+              <ShieldCheck size={15} style={{ color: 'var(--sys-green-text)' }} />
+            </div>
+            <div className="metric-num" style={{ fontSize: 24, paddingTop: 4 }}>
+              You Own It
+            </div>
+            <div className="metric-sub">Syncs to Obsidian, Keep, Notion & AI</div>
+          </button>
         </div>
       </section>
 
@@ -170,10 +236,10 @@ export function TodayView({
           <div className="section-header">
             <div>
               <h2 className="title-2" style={{ margin: 0 }}>
-                9:00 PM Evening Recap
+                Tonight’s Summary
               </h2>
               <p style={{ margin: '3px 0 0', fontSize: 13.5, color: 'var(--label-secondary)' }}>
-                Export to Obsidian, Google Keep, or share with your AI assistant via MCP.
+                Copy or send directly to your favorite notes app.
               </p>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
@@ -183,8 +249,8 @@ export function TodayView({
               <button type="button" className="btn btn-sm" onClick={copyForKeep}>
                 <Copy size={13} /> Google Keep
               </button>
-              <button type="button" className="btn btn-sm btn-primary" onClick={onOpenConnectors}>
-                Connectors
+              <button type="button" className="btn btn-sm btn-primary" onClick={onOpenApps}>
+                Connect Apps
               </button>
             </div>
           </div>
@@ -194,22 +260,22 @@ export function TodayView({
         </section>
       )}
 
-      {/* Main Split: Moments Timeline + Apple Reminders Commitments */}
+      {/* Main Split: Today's Highlights + Promises to Keep */}
       <div className="split-main">
         <section className="apple-card">
           <div className="section-header">
             <h2 className="title-2" style={{ margin: 0 }}>
-              Significant moments
+              Today’s highlights
             </h2>
             <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--label-tertiary)' }}>
-              {todaySignificant.length} today
+              {todaySignificant.length} key moments
             </span>
           </div>
 
           {todaySignificant.length === 0 ? (
             <p style={{ color: 'var(--label-secondary)', fontSize: 14.5 }}>
-              Nothing captured yet today. Tap <strong>Listen</strong> or <strong>Capture</strong> in
-              the toolbar above to record your first moment.
+              Nothing captured yet today. Tap <strong>Listen</strong> or <strong>Capture</strong>{' '}
+              above to remember a conversation or thought.
             </p>
           ) : (
             <div className="moment-stack">
@@ -241,14 +307,9 @@ export function TodayView({
                             gap: 4,
                           }}
                         >
-                          <ShieldCheck size={13} /> {m.redactions.length} redacted
+                          <ShieldCheck size={13} /> Private details hidden
                         </span>
                       )}
-                      {m.syncedTo.map((target) => (
-                        <span key={target} className="meta-chip">
-                          {target}
-                        </span>
-                      ))}
 
                       <button
                         type="button"
@@ -258,11 +319,11 @@ export function TodayView({
                       >
                         {isExpanded ? (
                           <>
-                            Hide <ChevronUp size={14} />
+                            Less <ChevronUp size={14} />
                           </>
                         ) : (
                           <>
-                            Transcript <ChevronDown size={14} />
+                            Details <ChevronDown size={14} />
                           </>
                         )}
                       </button>
@@ -271,22 +332,9 @@ export function TodayView({
                     {isExpanded && (
                       <div className="transcript-box">
                         <div className="transcript-heading">
-                          Local Transcript · {Math.round(m.durationSec / 60) || 1} min
+                          Full Conversation · {Math.round(m.durationSec / 60) || 1} min
                         </div>
                         {m.rawTranscript}
-                        {m.deepBacklogNotes && (
-                          <div
-                            style={{
-                              marginTop: 10,
-                              paddingTop: 9,
-                              borderTop: '1px solid var(--separator)',
-                              fontSize: 12.5,
-                              color: 'var(--label-tertiary)',
-                            }}
-                          >
-                            <strong>Deep Backlog:</strong> {m.deepBacklogNotes}
-                          </div>
-                        )}
                       </div>
                     )}
                   </article>
@@ -304,8 +352,8 @@ export function TodayView({
                 onClick={() => setShowBacklog((b) => !b)}
               >
                 <span>
-                  Deep Backlog · {todayBacklog.length} filtered background clip
-                  {todayBacklog.length > 1 ? 's' : ''}
+                  Background audio filtered out ({todayBacklog.length} clip
+                  {todayBacklog.length > 1 ? 's' : ''})
                 </span>
                 {showBacklog ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
               </button>
@@ -327,14 +375,14 @@ export function TodayView({
           )}
         </section>
 
-        {/* Apple Reminders-Style Commitments Card */}
+        {/* Promises to Keep */}
         <aside className="apple-card">
           <div className="section-header">
             <h2 className="title-2" style={{ margin: 0 }}>
-              Commitments
+              Promises to keep
             </h2>
             <span style={{ fontSize: 13, fontWeight: 600, color: 'var(--sys-blue)' }}>
-              {stats.openCommitments} open
+              {openCount} open
             </span>
           </div>
 
@@ -390,7 +438,7 @@ export function TodayView({
                             textDecoration: 'none',
                             fontWeight: 500,
                           }}
-                          title="Add to Google Calendar"
+                          title="Add to Calendar"
                         >
                           <CalendarPlus size={13} /> Cal
                         </a>
@@ -406,7 +454,7 @@ export function TodayView({
             <input
               id="add-commitment-input"
               className="input"
-              placeholder="New reminder or promise…"
+              placeholder="Add a reminder or promise…"
               value={newCommitment}
               onChange={(e) => setNewCommitment(e.target.value)}
             />
@@ -414,7 +462,7 @@ export function TodayView({
               type="submit"
               className="btn btn-tinted"
               style={{ padding: '0 12px', borderRadius: 12 }}
-              aria-label="Add commitment"
+              aria-label="Add reminder"
             >
               <Plus size={16} />
             </button>
