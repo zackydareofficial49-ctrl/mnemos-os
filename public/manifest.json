@@ -1,0 +1,18 @@
+{
+  "name": "Mnemos — Personal Memory OS",
+  "short_name": "Mnemos",
+  "description": "Your life. Your memory. Your intelligence. Your data. Privacy-first ambient AI personal memory operating system.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F7F5F0",
+  "theme_color": "#1A1816",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
