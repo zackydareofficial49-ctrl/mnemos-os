@@ -5,7 +5,7 @@ import {
   Activity,
   Lock,
   Moon,
-  Network,
+  Users,
   ShieldCheck,
   SlidersHorizontal,
   Sparkles,
@@ -28,7 +28,9 @@ import { MyDataView } from './MyDataView';
 import { ReflectView } from './ReflectView';
 import { TodayView } from './TodayView';
 
-type ViewId = 'today' | 'graph' | 'data' | 'ask' | 'hub';
+import { People } from './People';
+
+type ViewId = 'people' | 'today' | 'graph' | 'data' | 'ask' | 'hub';
 
 export function RecallApp() {
   const [vault, setVault] = useState<VaultState | null>(null);
@@ -39,7 +41,7 @@ export function RecallApp() {
   const [unlockInput, setUnlockInput] = useState('');
   const [unlockError, setUnlockError] = useState('');
 
-  const [activeView, setActiveView] = useState<ViewId>('today');
+  const [activeView, setActiveView] = useState<ViewId>('people');
   const [hubInitialTab, setHubInitialTab] = useState<'apps' | 'pro' | 'security' | 'advanced'>(
     'apps'
   );
@@ -369,6 +371,9 @@ export function RecallApp() {
     badge?: number;
   }> = [
     {
+      id: 'people', label: 'People', shortLabel: 'People', icon: <Users size={18} />,
+    },
+    {
       id: 'today',
       label: 'Today',
       shortLabel: 'Today',
@@ -376,15 +381,9 @@ export function RecallApp() {
       badge: vault.commitments.filter((c) => !c.completed).length,
     },
     {
-      id: 'graph',
-      label: 'Memory Map',
-      shortLabel: 'Map',
-      icon: <Network size={18} />,
-    },
-    {
       id: 'data',
-      label: 'My Data',
-      shortLabel: 'Data',
+      label: 'Library',
+      shortLabel: 'Library',
       icon: <Activity size={18} />,
       badge: vault.memories.length,
     },
@@ -396,8 +395,8 @@ export function RecallApp() {
     },
     {
       id: 'hub',
-      label: 'Apps & Pro',
-      shortLabel: 'Apps',
+      label: 'Settings',
+      shortLabel: 'Settings',
       icon: <SlidersHorizontal size={18} />,
     },
   ];
@@ -483,6 +482,11 @@ export function RecallApp() {
         />
 
         <main className="apple-content">
+          {activeView === 'people' && (
+            <People memories={vault.memories} tasks={vault.commitments}
+              open={jumpToMemory} toggle={handleToggleCommitment}
+              map={() => navigateTo('graph')} />
+          )}
           {activeView === 'today' && (
             <TodayView
               memories={vault.memories}
