@@ -3,9 +3,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Archive,
+  BookOpen,
   Cable,
   Lock,
   Moon,
+  Network,
   Shield,
   Sparkles,
   Sun,
@@ -22,12 +24,14 @@ import {
 } from '@/types/memory';
 import { AmbientCaptureBar } from './AmbientCaptureBar';
 import { ConnectorsView } from './ConnectorsView';
+import { EvolutionView } from './EvolutionView';
+import { GraphView } from './GraphView';
 import { PrivacyView } from './PrivacyView';
 import { ReflectView } from './ReflectView';
 import { TodayView } from './TodayView';
 import { VaultView } from './VaultView';
 
-type ViewId = 'today' | 'vault' | 'reflect' | 'connectors' | 'privacy';
+type ViewId = 'today' | 'graph' | 'evolution' | 'vault' | 'reflect' | 'connectors' | 'privacy';
 
 export function RecallApp() {
   const [vault, setVault] = useState<VaultState | null>(null);
@@ -126,7 +130,7 @@ export function RecallApp() {
     async (
       text: string,
       options?: {
-        source?: 'ambient-mic' | 'quick-note' | 'simulated';
+        source?: 'ambient-mic' | 'quick-note' | 'unspoken-thought' | 'simulated';
         customTitle?: string;
         durationSec?: number;
       }
@@ -151,7 +155,7 @@ export function RecallApp() {
       if (memory.redactions.length > 0) extras.push(`${memory.redactions.length} PII redacted`);
 
       notify(
-        `Saved "${memory.title.slice(0, 40)}"${extras.length ? ` · ${extras.join(', ')}` : ''}`
+        `Added to graph: "${memory.title.slice(0, 38)}"${extras.length ? ` · ${extras.join(', ')}` : ''}`
       );
     },
     [vault, persistVault, notify]
@@ -329,7 +333,7 @@ export function RecallApp() {
     );
   }
 
-  const navItems: Array<{
+  const libraryNav: Array<{
     id: ViewId;
     label: string;
     shortLabel: string;
@@ -344,15 +348,39 @@ export function RecallApp() {
       badge: vault.commitments.filter((c) => !c.completed).length,
     },
     {
+      id: 'graph',
+      label: 'Knowledge Graph',
+      shortLabel: 'Graph',
+      icon: <Network size={18} />,
+    },
+    {
+      id: 'evolution',
+      label: 'Life & Evolution',
+      shortLabel: 'Life',
+      icon: <BookOpen size={18} />,
+    },
+    {
       id: 'vault',
       label: 'Vault',
       shortLabel: 'Vault',
       icon: <Archive size={18} />,
       badge: vault.memories.length,
     },
-    { id: 'reflect', label: 'Ask Recall', shortLabel: 'Ask', icon: <Sparkles size={18} /> },
-    { id: 'connectors', label: 'Connectors', shortLabel: 'Sync', icon: <Cable size={18} /> },
-    { id: 'privacy', label: 'Privacy', shortLabel: 'Privacy', icon: <Shield size={18} /> },
+    {
+      id: 'reflect',
+      label: 'Ask Recall',
+      shortLabel: 'Ask',
+      icon: <Sparkles size={18} />,
+    },
+  ];
+
+  const systemNav: Array<{
+    id: ViewId;
+    label: string;
+    icon: React.ReactNode;
+  }> = [
+    { id: 'connectors', label: 'Connectors & MCP', icon: <Cable size={18} /> },
+    { id: 'privacy', label: 'Privacy & Vault', icon: <Shield size={18} /> },
   ];
 
   return (
@@ -368,13 +396,13 @@ export function RecallApp() {
             </div>
             <div>
               <div className="brand-name">Recall</div>
-              <div className="brand-tagline">Your life, remembered.</div>
+              <div className="brand-tagline">Your existence, interconnected.</div>
             </div>
           </div>
 
-          <div className="sidebar-section-label">Library</div>
-          <nav className="sidebar-nav">
-            {navItems.map((item) => (
+          <div className="sidebar-section-label">Knowledge</div>
+          <nav className="sidebar-nav" style={{ marginBottom: 18 }}>
+            {libraryNav.map((item) => (
               <button
                 key={item.id}
                 id={`nav-${item.id}`}
@@ -387,6 +415,24 @@ export function RecallApp() {
                   {item.label}
                 </span>
                 {item.badge !== undefined && <span className="sidebar-count">{item.badge}</span>}
+              </button>
+            ))}
+          </nav>
+
+          <div className="sidebar-section-label">Infrastructure</div>
+          <nav className="sidebar-nav">
+            {systemNav.map((item) => (
+              <button
+                key={item.id}
+                id={`nav-${item.id}`}
+                type="button"
+                className={`sidebar-item ${activeView === item.id ? 'active' : ''}`}
+                onClick={() => navigateTo(item.id)}
+              >
+                <span className="sidebar-item-left">
+                  {item.icon}
+                  {item.label}
+                </span>
               </button>
             ))}
           </nav>
@@ -428,10 +474,23 @@ export function RecallApp() {
               onAddCommitment={handleAddCommitment}
               onOpenVault={(memId) => {
                 if (memId) setFocusedMemoryId(memId);
-                setActiveView('vault');
+                navigateTo('vault');
               }}
-              onOpenConnectors={() => setActiveView('connectors')}
+              onOpenConnectors={() => navigateTo('connectors')}
               onNotify={notify}
+            />
+          )}
+
+          {activeView === 'graph' && (
+            <GraphView memories={vault.memories} onOpenMemory={jumpToMemory} />
+          )}
+
+          {activeView === 'evolution' && (
+            <EvolutionView
+              memories={vault.memories}
+              commitments={vault.commitments}
+              onOpenMemory={jumpToMemory}
+              onOpenGraph={() => navigateTo('graph')}
             />
           )}
 
@@ -485,12 +544,12 @@ export function RecallApp() {
 
       {/* Floating Liquid Glass Mobile Tab Bar */}
       <nav className="mobile-glass-bar" aria-label="Mobile navigation">
-        {navItems.map((item) => (
+        {libraryNav.map((item) => (
           <button
             key={item.id}
             type="button"
             className={`mobile-tab-btn ${activeView === item.id ? 'active' : ''}`}
-            onClick={() => setActiveView(item.id)}
+            onClick={() => navigateTo(item.id)}
           >
             {item.icon}
             <span>{item.shortLabel}</span>

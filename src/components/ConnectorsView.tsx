@@ -864,6 +864,7 @@ export function ConnectorsView({
                   onChange={(e) => setMcpTool(e.target.value)}
                 >
                   <option value="get_daily_recap">get_daily_recap</option>
+                  <option value="get_knowledge_graph">get_knowledge_graph</option>
                   <option value="search_memories">search_memories</option>
                   <option value="list_commitments">list_commitments</option>
                   <option value="get_behavioral_insights">get_behavioral_insights</option>

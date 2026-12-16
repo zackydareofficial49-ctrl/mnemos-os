@@ -4,11 +4,13 @@ export type MemoryCategory =
   | 'decision'
   | 'commitment'
   | 'reflection'
+  | 'ambition'
   | 'backlog';
 
 export type MemorySource =
   | 'ambient-mic'
   | 'quick-note'
+  | 'unspoken-thought'
   | 'simulated'
   | 'google-keep-import'
   | 'obsidian-import'
@@ -25,19 +27,21 @@ export interface MemoryEntry {
   timestamp: string; // ISO 8601
   dateKey: string; // YYYY-MM-DD
   timeLabel: string; // HH:mm
+  chapter?: string; // e.g., "2024 · Foundations", "2025 · Builder Era", "Present"
   title: string;
   summary: string;
   rawTranscript: string;
-  deepBacklogNotes?: string; // Detailed/low-signal context archived separately
+  deepBacklogNotes?: string;
   category: MemoryCategory;
   source: MemorySource;
   speakers: string[];
   tags: string[];
+  linkedMemoryIds?: string[]; // Explicit evolutionary/causal links
   sentiment: 'positive' | 'neutral' | 'reflective' | 'tense';
-  importance: 1 | 2 | 3; // 3 = significant moment, 2 = notable, 1 = backlog/low-signal
+  importance: 1 | 2 | 3;
   durationSec: number;
   redactions: RedactionEvent[];
-  syncedTo: string[]; // e.g., ['obsidian', 'google-keep', 'notion']
+  syncedTo: string[];
 }
 
 export interface CommitmentItem {
@@ -45,7 +49,7 @@ export interface CommitmentItem {
   text: string;
   completed: boolean;
   dueLabel?: string;
-  dueDate?: string; // YYYY-MM-DD
+  dueDate?: string;
   sourceMemoryId?: string;
   createdAt: string;
   person?: string;
@@ -57,7 +61,7 @@ export interface PrivacySettings {
   autoRedactPII: boolean;
   customRedactTerms: string[];
   filterBackgroundNoise: boolean;
-  vadSensitivity: number; // 0.1 to 0.9
+  vadSensitivity: number;
   consentIndicator: boolean;
   passphraseProtected: boolean;
   mcpPermissions: {
@@ -117,8 +121,44 @@ export interface AskMessage {
 
 export interface BehavioralInsight {
   id: string;
-  kind: 'pattern' | 'contradiction' | 'unacted-decision' | 'recurring-theme';
+  kind: 'pattern' | 'contradiction' | 'unacted-decision' | 'recurring-theme' | 'evolution';
   title: string;
   detail: string;
   relatedMemoryIds: string[];
+}
+
+export type GraphNodeType =
+  | 'memory'
+  | 'person'
+  | 'idea'
+  | 'decision'
+  | 'ambition'
+  | 'theme';
+
+export interface GraphNode {
+  id: string;
+  label: string;
+  type: GraphNodeType;
+  dateKey: string;
+  chapter?: string;
+  weight: number; // connection count / prominence
+  memoryId?: string;
+  summary?: string;
+  tags?: string[];
+}
+
+export interface GraphEdge {
+  id: string;
+  source: string;
+  target: string;
+  relation: 'participated_in' | 'tagged_with' | 'evolved_into' | 'shared_context';
+  dateKey: string;
+}
+
+export interface KnowledgeGraphData {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+  chapters: string[];
+  earliestDate: string;
+  latestDate: string;
 }

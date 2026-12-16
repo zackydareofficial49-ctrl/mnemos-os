@@ -20,6 +20,7 @@ const CATEGORIES: Array<{ id: 'all' | MemoryCategory; label: string }> = [
   { id: 'conversation', label: 'Conversations' },
   { id: 'idea', label: 'Ideas' },
   { id: 'decision', label: 'Decisions' },
+  { id: 'ambition', label: 'Ambitions' },
   { id: 'commitment', label: 'Commitments' },
   { id: 'reflection', label: 'Reflections' },
   { id: 'backlog', label: 'Backlog' },

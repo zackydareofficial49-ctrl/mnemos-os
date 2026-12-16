@@ -775,6 +775,11 @@ code {
   color: var(--sys-blue);
 }
 
+.cat-ambition {
+  background: var(--sys-blue-soft);
+  color: var(--sys-blue);
+}
+
 .cat-reflection {
   background: var(--bg-fill-primary);
   color: var(--label-secondary);
@@ -1146,7 +1151,7 @@ code {
 .sheet-card {
   width: 100%;
   max-width: 560px;
-  background: var(--glass-bg-strong);
+  background: color-mix(in srgb, var(--bg-elevated) 95%, transparent);
   backdrop-filter: blur(36px) saturate(190%);
   -webkit-backdrop-filter: blur(36px) saturate(190%);
   border: 1px solid var(--glass-border);

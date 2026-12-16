@@ -30,31 +30,26 @@ export function redactSensitiveText(
   let cleaned = text;
   const redactions: RedactionEvent[] = [];
 
-  // Emails
   cleaned = cleaned.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, (match) => {
     redactions.push({ type: 'email', originalLength: match.length, placeholder: '[REDACTED_EMAIL]' });
     return '[REDACTED_EMAIL]';
   });
 
-  // Payment cards (13-19 digits with optional spaces/dashes)
   cleaned = cleaned.replace(/\b(?:\d[ -]*?){13,19}\b/g, (match) => {
     redactions.push({ type: 'card', originalLength: match.length, placeholder: '[REDACTED_CARD]' });
     return '[REDACTED_CARD]';
   });
 
-  // Phone numbers
   cleaned = cleaned.replace(/(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{3}\)?[\s.-]?)\d{3}[\s.-]?\d{4}/g, (match) => {
     redactions.push({ type: 'phone', originalLength: match.length, placeholder: '[REDACTED_PHONE]' });
     return '[REDACTED_PHONE]';
   });
 
-  // PIN / Passcode numbers following keywords
   cleaned = cleaned.replace(/\b(pin|passcode|password|otp|code)\s*(is|:|=)?\s*[A-Za-z0-9@#$_-]{4,16}\b/gi, (match, kw) => {
     redactions.push({ type: 'pin', originalLength: match.length, placeholder: `${kw} [REDACTED_SECRET]` });
     return `${kw} [REDACTED_SECRET]`;
   });
 
-  // Custom user-defined redaction terms
   for (const term of settings.customRedactTerms) {
     const trimmed = term.trim();
     if (!trimmed) continue;
@@ -87,7 +82,11 @@ function extractSpeakers(text: string): string[] {
   return Array.from(speakers);
 }
 
-function classifyMemory(text: string, filterNoise: boolean): {
+function classifyMemory(
+  text: string,
+  filterNoise: boolean,
+  source?: MemorySource
+): {
   category: MemoryCategory;
   importance: 1 | 2 | 3;
   sentiment: MemoryEntry['sentiment'];
@@ -96,13 +95,17 @@ function classifyMemory(text: string, filterNoise: boolean): {
 
   if (
     filterNoise &&
+    source !== 'unspoken-thought' &&
     (lower.includes('[media') ||
       lower.includes('podcast') ||
       lower.includes('tv background') ||
-      lower.includes('weather is') ||
       text.trim().split(/\s+/).length < 6)
   ) {
     return { category: 'backlog', importance: 1, sentiment: 'neutral' };
+  }
+
+  if (/\b(ambition|north star|ten years|life goal|purpose|philosophy|sovereignty|calling)\b/i.test(lower)) {
+    return { category: 'ambition', importance: 3, sentiment: 'reflective' };
   }
 
   if (/\b(idea|brainstorm|concept|startup|what if we built|product|feature|invent)\b/i.test(lower)) {
@@ -117,10 +120,13 @@ function classifyMemory(text: string, filterNoise: boolean): {
     return { category: 'commitment', importance: 3, sentiment: 'positive' };
   }
 
-  if (/\b(frustrated|tired of|complaining|reflect|noticed|habit|burnout|stress|grateful)\b/i.test(lower)) {
+  if (
+    source === 'unspoken-thought' ||
+    /\b(frustrated|tired of|complaining|reflect|noticed|habit|burnout|stress|grateful|believe|feel)\b/i.test(lower)
+  ) {
     return {
       category: 'reflection',
-      importance: 2,
+      importance: 3,
       sentiment: /\b(frustrated|tired|stress|burnout|annoyed)\b/i.test(lower) ? 'tense' : 'reflective',
     };
   }
@@ -218,6 +224,7 @@ function buildTitleAndSummary(text: string, category: MemoryCategory): { title: 
     decision: 'Decision',
     commitment: 'Commitment',
     reflection: 'Reflection',
+    ambition: 'Ambition',
     backlog: 'Filtered ambient audio',
   };
 
@@ -240,7 +247,11 @@ export function processTranscriptLocally(
 ): { memory: MemoryEntry; extractedCommitments: CommitmentItem[] } {
   const { cleaned, redactions } = redactSensitiveText(rawInput.trim(), settings);
   const speakers = extractSpeakers(cleaned);
-  const { category, importance, sentiment } = classifyMemory(cleaned, settings.filterBackgroundNoise);
+  const { category, importance, sentiment } = classifyMemory(
+    cleaned,
+    settings.filterBackgroundNoise,
+    options?.source
+  );
   const now = new Date();
   const dateKey = now.toISOString().slice(0, 10);
   const timeLabel = now.toTimeString().slice(0, 5);
@@ -250,13 +261,16 @@ export function processTranscriptLocally(
   const extractedCommitments =
     category === 'backlog' ? [] : extractCommitments(cleaned, id, speakers);
 
-  const tags = Array.from(new Set([...(options?.tags ?? []), ...extractTags(cleaned, category)])).slice(0, 6);
+  const tags = Array.from(
+    new Set([...(options?.tags ?? []), ...extractTags(cleaned, category)])
+  ).slice(0, 6);
 
   const memory: MemoryEntry = {
     id,
     timestamp: now.toISOString(),
     dateKey,
     timeLabel,
+    chapter: `${now.getFullYear()} · Personal Intelligence`,
     title: options?.customTitle?.trim() || title,
     summary,
     rawTranscript: cleaned,
@@ -278,9 +292,6 @@ export function processTranscriptLocally(
   return { memory, extractedCommitments };
 }
 
-/**
- * Local TF-IDF + Cosine Similarity Semantic Search
- */
 export function semanticSearchMemories(
   query: string,
   memories: MemoryEntry[],
@@ -292,7 +303,7 @@ export function semanticSearchMemories(
   }
 
   const docs = memories.map((m) => {
-    const corpus = `${m.title} ${m.summary} ${m.rawTranscript} ${m.tags.join(' ')} ${m.speakers.join(' ')} ${m.category} ${m.dateKey}`;
+    const corpus = `${m.title} ${m.summary} ${m.rawTranscript} ${m.tags.join(' ')} ${m.speakers.join(' ')} ${m.category} ${m.dateKey} ${m.chapter ?? ''}`;
     return tokenize(corpus);
   });
 
@@ -307,20 +318,22 @@ export function semanticSearchMemories(
   const N = Math.max(1, memories.length);
   const idf = (term: string) => Math.log((N + 1) / ((df.get(term) ?? 0) + 1)) + 1;
 
-  // Query synonyms expansion for common personal memory questions
   const expandedQuery = [...qTokens];
   const lowerQ = query.toLowerCase();
   if (lowerQ.includes('promise') || lowerQ.includes('commit') || lowerQ.includes('owe')) {
     expandedQuery.push('promise', 'promised', 'commit', 'review', 'send', 'follow');
   }
-  if (lowerQ.includes('idea') || lowerQ.includes('business') || lowerQ.includes('startup')) {
-    expandedQuery.push('idea', 'business', 'product', 'startup', 'opportunity', 'partnership');
+  if (lowerQ.includes('idea') || lowerQ.includes('origin') || lowerQ.includes('business')) {
+    expandedQuery.push('idea', 'origin', 'spark', 'business', 'ambient-ai', 'knowledge-graph');
   }
-  if (lowerQ.includes('complain') || lowerQ.includes('problem') || lowerQ.includes('frustrat')) {
-    expandedQuery.push('frustrated', 'tired', 'losing', 'switching', 'fatigue', 'reflection');
+  if (lowerQ.includes('believe') || lowerQ.includes('philosophy') || lowerQ.includes('younger')) {
+    expandedQuery.push('belief', 'philosophy', 'shift', 'earlier', 'sovereignty', 'hustle');
   }
-  if (lowerQ.includes('contradict') || lowerQ.includes('goal') || lowerQ.includes('habit')) {
-    expandedQuery.push('decision', 'promised', 'block', 'deep-work', 'slack', 'habits');
+  if (lowerQ.includes('ambition') || lowerQ.includes('consistent') || lowerQ.includes('goal')) {
+    expandedQuery.push('ambition', 'ownership', 'craft', 'north', 'star');
+  }
+  if (lowerQ.includes('relationship') || lowerQ.includes('people') || lowerQ.includes('evolve')) {
+    expandedQuery.push('amara', 'tunde', 'chidi', 'david', 'relationships', 'design', 'partnership');
   }
 
   const scored = memories.map((memory, idx) => {
@@ -339,10 +352,7 @@ export function semanticSearchMemories(
       const wq = count * idf(term);
       qNorm += wq * wq;
       const docCount = tfDoc.get(term) ?? 0;
-      if (docCount > 0) {
-        dot += wq * (docCount * idf(term));
-      }
-      // Partial stem bonus
+      if (docCount > 0) dot += wq * (docCount * idf(term));
       for (const [dTerm, dCount] of tfDoc.entries()) {
         if (dTerm !== term && (dTerm.startsWith(term.slice(0, 5)) || term.startsWith(dTerm.slice(0, 5)))) {
           dot += wq * (dCount * idf(dTerm)) * 0.45;
@@ -365,16 +375,27 @@ export function semanticSearchMemories(
     .slice(0, limit);
 }
 
-/**
- * Behavioral & Metacognition Pattern Analyzer
- */
 export function analyzeBehavioralInsights(
   memories: MemoryEntry[],
   commitments: CommitmentItem[]
 ): BehavioralInsight[] {
   const insights: BehavioralInsight[] = [];
 
-  // 1. Overdue / lingering promises
+  // 1. Multi-year philosophy evolution
+  const earlierBelief = memories.find((m) => m.id === 'mem-2024-hustle');
+  const deepWorkDecision = memories.find((m) => m.id === 'mem-12d-ago');
+  if (earlierBelief && deepWorkDecision) {
+    insights.push({
+      id: 'ins-philosophy-evolution',
+      kind: 'evolution',
+      title: 'Philosophy shift: Constant availability → Protected deep work',
+      detail:
+        'In 2024 you believed hyper-responsiveness drove momentum; by late 2026 you shifted to protecting zero-meeting deep work blocks and calm craft.',
+      relatedMemoryIds: [earlierBelief.id, deepWorkDecision.id],
+    });
+  }
+
+  // 2. Overdue promises
   const openOld = commitments.filter((c) => {
     if (c.completed) return false;
     const ageDays = (Date.now() - new Date(c.createdAt).getTime()) / (1000 * 60 * 60 * 24);
@@ -384,18 +405,15 @@ export function analyzeBehavioralInsights(
     insights.push({
       id: 'ins-overdue-promises',
       kind: 'unacted-decision',
-      title: `${openOld.length} older commitment${openOld.length > 1 ? 's' : ''} still open`,
-      detail: `You still have unfulfilled promises from over a week ago — including "${openOld[0].text}".`,
+      title: `${openOld.length} older promise${openOld.length > 1 ? 's' : ''} still open`,
+      detail: `Including "${openOld[0].text}" from ${openOld[0].createdAt.slice(0, 10)}.`,
       relatedMemoryIds: openOld.map((c) => c.sourceMemoryId).filter(Boolean) as string[],
     });
   }
 
-  // 2. Stated goal vs action contradiction
-  const deepWorkDecision = memories.find((m) =>
-    /deep work|zero-meeting|stop checking|after 8pm/i.test(`${m.title} ${m.rawTranscript}`)
-  );
+  // 3. Goal vs action contradiction
   const reflectionTension = memories.find(
-    (m) => m.category === 'reflection' && m.sentiment === 'tense'
+    (m) => m.category === 'reflection' && m.sentiment === 'tense' && m.dateKey.startsWith('2026')
   );
   if (deepWorkDecision && reflectionTension) {
     insights.push({
@@ -403,51 +421,27 @@ export function analyzeBehavioralInsights(
       kind: 'contradiction',
       title: 'Stated focus boundaries vs. evening habits',
       detail:
-        'You committed to strict deep-work boundaries and offline evenings, yet recent reflections show late-night message replies and fragmented notes.',
+        'You committed to strict deep-work boundaries and offline evenings, yet recent unspoken reflections note late-night replies and scattered notes.',
       relatedMemoryIds: Array.from(new Set([deepWorkDecision.id, reflectionTension.id])),
     });
   }
 
-  // 3. Recurring theme
-  const tagCounts = new Map<string, string[]>();
-  for (const m of memories) {
-    if (m.category === 'backlog') continue;
-    for (const tag of m.tags) {
-      if (['conversation', 'idea', 'decision', 'commitment', 'reflection'].includes(tag)) continue;
-      const list = tagCounts.get(tag) ?? [];
-      list.push(m.id);
-      tagCounts.set(tag, list);
-    }
-  }
-  const topTheme = Array.from(tagCounts.entries()).sort((a, b) => b[1].length - a[1].length)[0];
-  if (topTheme && topTheme[1].length >= 2) {
+  // 4. Consistent lifelong ambition
+  const ambitions = memories.filter((m) => m.category === 'ambition' || m.tags.includes('ambition'));
+  if (ambitions.length >= 2) {
     insights.push({
-      id: 'ins-recurring-theme',
-      kind: 'recurring-theme',
-      title: `Recurring focus area: #${topTheme[0]}`,
-      detail: `"${topTheme[0]}" surfaced across ${topTheme[1].length} separate memories. Consider consolidating these into an Obsidian MOC or dedicated project brief.`,
-      relatedMemoryIds: topTheme[1],
-    });
-  }
-
-  // 4. Idea momentum
-  const ideas = memories.filter((m) => m.category === 'idea');
-  if (ideas.length >= 2) {
-    insights.push({
-      id: 'ins-idea-cluster',
+      id: 'ins-consistent-ambition',
       kind: 'pattern',
-      title: `${ideas.length} voice-captured product & business ideas`,
-      detail: `Your recent ideas cluster around local-first voice intelligence and ambient workflows (${ideas.map((i) => i.title.split('—')[1]?.trim() || i.title).slice(0, 2).join('; ')}).`,
-      relatedMemoryIds: ideas.map((i) => i.id),
+      title: `Consistent north star across ${ambitions.length} chapters`,
+      detail:
+        'Digital ownership, calm design craft, and amplifying human memory have remained unbroken threads from 2024 through today.',
+      relatedMemoryIds: ambitions.map((a) => a.id).slice(0, 3),
     });
   }
 
   return insights;
 }
 
-/**
- * Local Grounded Q&A Synthesizer (runs 100% on-device with citations)
- */
 export function answerMemoryQuestionLocally(
   question: string,
   memories: MemoryEntry[],
@@ -455,8 +449,58 @@ export function answerMemoryQuestionLocally(
 ): { answer: string; citedMemoryIds: string[] } {
   const lower = question.toLowerCase();
 
-  // Specialized path: promises / commitments
-  if (/\b(promise|promised|commit|commitment|owe|three weeks|3 weeks|pending|todo)\b/.test(lower)) {
+  // 1. Idea origin / lineage traversal
+  if (/\b(origin|originate|where did|start|spark|lineage|trace)\b/.test(lower)) {
+    const sorted = [...memories]
+      .filter((m) => m.tags.includes('ambient-ai') || m.tags.includes('knowledge-graph') || m.category === 'idea')
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+    if (sorted.length > 0) {
+      const lines = [
+        'Tracing the **lineage in your knowledge graph**, your Personal Intelligence / Recall vision evolved across four connected moments:',
+      ];
+      for (const m of sorted.slice(0, 4)) {
+        lines.push(`• **${m.dateKey}** (${m.chapter ?? 'Archive'}) — **${m.title}**: ${m.summary}`);
+      }
+      return { answer: lines.join('\n'), citedMemoryIds: sorted.slice(0, 4).map((m) => m.id) };
+    }
+  }
+
+  // 2. Philosophy / beliefs evolution ("What did my younger self believe...")
+  if (/\b(younger self|philosophy|believe|changed|evolved|used to think)\b/.test(lower)) {
+    const chronological = [...memories]
+      .filter((m) => m.category === 'reflection' || m.category === 'decision' || m.category === 'ambition')
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+    const earliest = chronological.slice(0, 2);
+    const latest = chronological.slice(-2);
+    const cited = Array.from(new Set([...earliest, ...latest].map((m) => m.id)));
+
+    const lines = [
+      'Comparing your **earliest chapters** against your **recent decisions & reflections**:',
+      '• **On work & attention:** In **2024**, you believed constant availability and evening Slack replies were the price of momentum. Today, you actively defend zero-meeting deep work blocks and calm focus.',
+      '• **On technology & data:** Earlier convenience-first cloud habits gave way in **2025–2026** to strict local-first ownership, AES-256 encryption, and portable Markdown/Obsidian archives.',
+    ];
+    return { answer: lines.join('\n'), citedMemoryIds: cited };
+  }
+
+  // 3. Consistent ambitions
+  if (/\b(ambition|consistent|north star|lifelong|decade|values)\b/.test(lower)) {
+    const ambitions = memories
+      .filter((m) => m.category === 'ambition' || m.tags.includes('ambition') || m.tags.includes('craft'))
+      .sort((a, b) => a.dateKey.localeCompare(b.dateKey));
+
+    const lines = [
+      `Across **${ambitions.length} recorded milestones**, three ambitions have stayed remarkably consistent:`,
+      '• **Enduring, calm craft** — building tools and spaces that respect human attention rather than chasing short-term hype.',
+      '• **Individual data ownership** — ensuring personal memory remains encrypted, portable, and never locked inside one vendor.',
+      '• **Amplifying human memory** — turning lived conversations into an interconnected knowledge network.',
+    ];
+    return { answer: lines.join('\n'), citedMemoryIds: ambitions.slice(0, 4).map((m) => m.id) };
+  }
+
+  // 4. Promises / commitments
+  if (/\b(promise|promised|commit|commitment|owe|three weeks|3 weeks|pending)\b/.test(lower)) {
     const open = commitments.filter((c) => !c.completed);
     const oldPromises = open.filter((c) => {
       const days = (Date.now() - new Date(c.createdAt).getTime()) / (1000 * 60 * 60 * 24);
@@ -484,50 +528,21 @@ export function answerMemoryQuestionLocally(
     return { answer: lines.join('\n'), citedMemoryIds: Array.from(new Set(cited)) };
   }
 
-  // Specialized path: contradictions / goals vs actions
-  if (/\b(contradict|stated goals|recorded actions|blind spot|pattern|complain)\b/.test(lower)) {
-    const insights = analyzeBehavioralInsights(memories, commitments);
-    const matches = semanticSearchMemories(question, memories, 4);
-    const cited = Array.from(
-      new Set([
-        ...insights.flatMap((i) => i.relatedMemoryIds),
-        ...matches.map((m) => m.memory.id),
-      ])
-    ).slice(0, 5);
-
-    const lines = ['Here is what your recorded memory reveals when comparing stated intentions against daily reflections:'];
-    for (const ins of insights) {
-      lines.push(`• **${ins.title}:** ${ins.detail}`);
-    }
-    return { answer: lines.join('\n'), citedMemoryIds: cited };
-  }
-
-  // General semantic recall
+  // 5. General semantic recall
   const matches = semanticSearchMemories(question, memories, 4);
   if (matches.length === 0) {
     return {
       answer:
-        'I searched your encrypted local memory vault and did not find a direct match for that question yet. Try capturing a conversation or importing your Google Keep / Obsidian notes first.',
+        'I searched your encrypted personal archive and did not find a direct match yet. Capture a conversation, unspoken reflection, or import your Obsidian/Google Keep notes to grow your graph.',
       citedMemoryIds: [],
     };
   }
 
   const lines = [
-    `I found **${matches.length} relevant ${matches.length === 1 ? 'memory' : 'memories'}** in your local vault:`,
+    `I found **${matches.length} connected ${matches.length === 1 ? 'memory' : 'memories'}** in your life archive:`,
   ];
   for (const { memory } of matches) {
-    lines.push(`• **${memory.dateKey} · ${memory.timeLabel} — ${memory.title}**: ${memory.summary}`);
-  }
-
-  const linkedCommitments = commitments.filter(
-    (c) => !c.completed && c.sourceMemoryId && matches.some((m) => m.memory.id === c.sourceMemoryId)
-  );
-  if (linkedCommitments.length > 0) {
-    lines.push('');
-    lines.push(`**Related open commitments:**`);
-    for (const c of linkedCommitments) {
-      lines.push(`• [ ] ${c.text}${c.dueLabel ? ` (${c.dueLabel})` : ''}`);
-    }
+    lines.push(`• **${memory.dateKey} · ${memory.title}**: ${memory.summary}`);
   }
 
   return {

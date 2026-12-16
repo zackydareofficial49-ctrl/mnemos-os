@@ -9,8 +9,8 @@ import { createInitialVaultState } from './seedData';
 
 const DB_NAME = 'mnemos_encrypted_vault_db';
 const STORE_NAME = 'vault_blobs';
-const RECORD_KEY = 'primary_vault';
-const META_KEY = 'mnemos_vault_meta_v1';
+const RECORD_KEY = 'primary_vault_v2';
+const META_KEY = 'recall_vault_meta_v2';
 
 export interface VaultMeta {
   passphraseProtected: boolean;

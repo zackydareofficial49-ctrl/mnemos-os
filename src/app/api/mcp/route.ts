@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { buildKnowledgeGraph } from '@/lib/graph';
 import {
   analyzeBehavioralInsights,
   processTranscriptLocally,
@@ -20,6 +21,17 @@ const MCP_TOOLS = [
       type: 'object',
       properties: {
         date: { type: 'string', description: 'ISO date YYYY-MM-DD (optional)' },
+      },
+    },
+  },
+  {
+    name: 'get_knowledge_graph',
+    description:
+      'Retrieve the user’s interconnected personal knowledge graph (nodes for experiences, people, ideas, decisions, ambitions, and themes, plus causal and relational edges).',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        throughDate: { type: 'string', description: 'Optional YYYY-MM-DD cutoff to inspect historical graph state' },
       },
     },
   },
@@ -180,6 +192,35 @@ export async function POST(req: NextRequest) {
                 ),
               },
             ],
+          },
+        });
+      }
+
+      if (toolName === 'get_knowledge_graph') {
+        if (!perms.shareDailySummaries) {
+          return NextResponse.json({
+            jsonrpc,
+            id,
+            result: {
+              content: [
+                {
+                  type: 'text',
+                  text: JSON.stringify({
+                    blocked: true,
+                    reason: 'Knowledge graph sharing is disabled in Recall Privacy Settings.',
+                  }),
+                },
+              ],
+            },
+          });
+        }
+        const throughDate = typeof args.throughDate === 'string' ? args.throughDate : undefined;
+        const graph = buildKnowledgeGraph(snapshot.memories, throughDate);
+        return NextResponse.json({
+          jsonrpc,
+          id,
+          result: {
+            content: [{ type: 'text', text: JSON.stringify(graph, null, 2) }],
           },
         });
       }

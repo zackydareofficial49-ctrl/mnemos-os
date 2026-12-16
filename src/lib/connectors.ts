@@ -190,6 +190,36 @@ export async function downloadObsidianVaultZip(state: VaultState): Promise<void>
     ].join('\n')
   );
 
+  // Generate People notes so Obsidian's Graph View mirrors Recall's knowledge network
+  const peopleFolder = zip.folder('People');
+  const peopleMap = new Map<string, MemoryEntry[]>();
+  for (const m of state.memories) {
+    if (m.category === 'backlog') continue;
+    for (const s of m.speakers) {
+      if (!s || s.toLowerCase() === 'you' || s.includes('Background')) continue;
+      const list = peopleMap.get(s) ?? [];
+      list.push(m);
+      peopleMap.set(s, list);
+    }
+  }
+  for (const [person, list] of peopleMap.entries()) {
+    peopleFolder?.file(
+      `${person}.md`,
+      [
+        '---',
+        `type: person`,
+        `interactions: ${list.length}`,
+        '---',
+        '',
+        `# ${person}`,
+        '',
+        '## Shared Moments',
+        ...list.map((m) => `- [[${m.dateKey}]] — **${m.title}**: ${m.summary}`),
+        '',
+      ].join('\n')
+    );
+  }
+
   const blob = await zip.generateAsync({ type: 'blob' });
   triggerBlobDownload(blob, `recall-obsidian-vault-${new Date().toISOString().slice(0, 10)}.zip`);
 }

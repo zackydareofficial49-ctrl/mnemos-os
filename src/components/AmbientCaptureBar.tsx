@@ -34,7 +34,11 @@ interface AmbientCaptureBarProps {
   privacy: PrivacySettings;
   onIngestTranscript: (
     text: string,
-    options?: { source?: 'ambient-mic' | 'quick-note' | 'simulated'; customTitle?: string; durationSec?: number }
+    options?: {
+      source?: 'ambient-mic' | 'quick-note' | 'unspoken-thought' | 'simulated';
+      customTitle?: string;
+      durationSec?: number;
+    }
   ) => void;
   onNotify: (msg: string) => void;
 }
@@ -51,6 +55,7 @@ export function AmbientCaptureBar({
   const [interimText, setInterimText] = useState('');
   const [elapsedSec, setElapsedSec] = useState(0);
   const [showCaptureModal, setShowCaptureModal] = useState(false);
+  const [captureMode, setCaptureMode] = useState<'conversation' | 'unspoken'>('conversation');
   const [noteTitle, setNoteTitle] = useState('');
   const [noteBody, setNoteBody] = useState('');
 
@@ -229,7 +234,7 @@ export function AmbientCaptureBar({
     e.preventDefault();
     if (!noteBody.trim()) return;
     onIngestTranscript(noteBody.trim(), {
-      source: 'quick-note',
+      source: captureMode === 'unspoken' ? 'unspoken-thought' : 'quick-note',
       customTitle: noteTitle.trim() || undefined,
     });
     setNoteTitle('');
@@ -337,7 +342,7 @@ export function AmbientCaptureBar({
           className="sheet-backdrop"
           role="dialog"
           aria-modal="true"
-          aria-label="Capture or simulate a conversation"
+          aria-label="Capture memory or unspoken thought"
           onClick={(e) => {
             if (e.target === e.currentTarget) setShowCaptureModal(false);
           }}
@@ -345,7 +350,7 @@ export function AmbientCaptureBar({
           <div className="sheet-card">
             <div className="section-header" style={{ marginBottom: 10 }}>
               <h2 className="title-2" style={{ margin: 0 }}>
-                Capture Memory
+                Add to Your Knowledge Graph
               </h2>
               <button
                 type="button"
@@ -358,27 +363,48 @@ export function AmbientCaptureBar({
               </button>
             </div>
 
-            <p style={{ fontSize: 14, color: 'var(--label-secondary)', marginTop: 0 }}>
-              Everything is redacted, summarized, and encrypted on your device before saving.
+            <div className="segmented-bar" style={{ marginBottom: 14 }}>
+              <button
+                type="button"
+                className={`segmented-btn ${captureMode === 'conversation' ? 'active' : ''}`}
+                onClick={() => setCaptureMode('conversation')}
+              >
+                Conversation / Voice
+              </button>
+              <button
+                type="button"
+                className={`segmented-btn ${captureMode === 'unspoken' ? 'active' : ''}`}
+                onClick={() => setCaptureMode('unspoken')}
+              >
+                Unspoken Thought / Reflection
+              </button>
+            </div>
+
+            <p style={{ fontSize: 13.8, color: 'var(--label-secondary)', marginTop: 0 }}>
+              {captureMode === 'unspoken'
+                ? 'Ambient audio cannot hear inner thoughts, private convictions, or ambitions. Log them voluntarily here to weave them into your life graph.'
+                : 'Transcripts are redacted, summarized, linked to people & themes, and encrypted locally.'}
             </p>
 
-            <div style={{ marginBottom: 18 }}>
-              <span className="field-label">Quick Simulations</span>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
-                {SIMULATED_CONVERSATIONS.map((sim) => (
-                  <button
-                    key={sim.label}
-                    type="button"
-                    className="prompt-pill"
-                    style={{ display: 'flex', alignItems: 'center', gap: 9 }}
-                    onClick={() => handleSimulate(sim)}
-                  >
-                    <Sparkles size={15} style={{ flexShrink: 0, color: 'var(--sys-blue)' }} />
-                    <span>{sim.label}</span>
-                  </button>
-                ))}
+            {captureMode === 'conversation' && (
+              <div style={{ marginBottom: 16 }}>
+                <span className="field-label">Quick Simulations</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+                  {SIMULATED_CONVERSATIONS.map((sim) => (
+                    <button
+                      key={sim.label}
+                      type="button"
+                      className="prompt-pill"
+                      style={{ display: 'flex', alignItems: 'center', gap: 9 }}
+                      onClick={() => handleSimulate(sim)}
+                    >
+                      <Sparkles size={15} style={{ flexShrink: 0, color: 'var(--sys-blue)' }} />
+                      <span>{sim.label}</span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
             <form onSubmit={handleManualSubmit}>
               <div style={{ marginBottom: 12 }}>
@@ -388,7 +414,11 @@ export function AmbientCaptureBar({
                 <input
                   id="capture-title-input"
                   className="input"
-                  placeholder="Design review, walk idea, call notes…"
+                  placeholder={
+                    captureMode === 'unspoken'
+                      ? 'A belief shift, quiet realization, or 5-year ambition…'
+                      : 'Design review, walk idea, call notes…'
+                  }
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
                 />
@@ -396,13 +426,17 @@ export function AmbientCaptureBar({
 
               <div style={{ marginBottom: 18 }}>
                 <label className="field-label" htmlFor="capture-body-input">
-                  Transcript or Voice Note
+                  {captureMode === 'unspoken' ? 'Unspoken Thought / Feeling' : 'Transcript or Note'}
                 </label>
                 <textarea
                   id="capture-body-input"
                   className="textarea"
                   rows={4}
-                  placeholder="Write or paste a conversation… Include 'I will…' to auto-extract commitments, or an email/PIN to test PII redaction."
+                  placeholder={
+                    captureMode === 'unspoken'
+                      ? 'Write what is on your mind today — feelings, changing beliefs, ambitions, or unspoken observations…'
+                      : 'Write or paste a conversation… Include "I will…" to auto-extract commitments, or an email/PIN to test PII redaction.'
+                  }
                   value={noteBody}
                   onChange={(e) => setNoteBody(e.target.value)}
                   required
@@ -418,7 +452,7 @@ export function AmbientCaptureBar({
                   Cancel
                 </button>
                 <button id="submit-capture-btn" type="submit" className="btn btn-primary">
-                  Save to Vault
+                  {captureMode === 'unspoken' ? 'Save Reflection' : 'Save to Vault'}
                 </button>
               </div>
             </form>

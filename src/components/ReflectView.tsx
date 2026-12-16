@@ -17,11 +17,11 @@ interface ReflectViewProps {
 }
 
 const SUGGESTED_QUESTIONS = [
+  'Where did my personal intelligence idea originate?',
+  'What did my younger self believe that I no longer believe?',
+  'Which ambitions have remained consistent across my life?',
   'What did I promise someone three weeks ago?',
-  'What business ideas have I discussed this month?',
-  'What recurring problems have I been complaining about?',
   'What contradictions exist between my stated goals and my recorded actions?',
-  'What did the client ask for in the minimalist interior meeting?',
 ];
 
 function renderFormattedText(text: string) {
