@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowUpRight, Mic, MicOff, Plus, ShieldOff, Sparkles, X } from 'lucide-react';
 import { SIMULATED_CONVERSATIONS } from '@/lib/intelligence';
-import { PrivacySettings } from '@/types/memory';
+import { findDejaVuResonance } from '@/lib/signatureFeatures';
+import { CommitmentItem, MemoryEntry, PrivacySettings } from '@/types/memory';
 
 interface SpeechRecognitionAlternativeLike {
   transcript: string;
@@ -32,6 +33,8 @@ interface SpeechRecognitionLike {
 
 interface AmbientCaptureBarProps {
   privacy: PrivacySettings;
+  memories: MemoryEntry[];
+  commitments: CommitmentItem[];
   onIngestTranscript: (
     text: string,
     options?: {
@@ -40,12 +43,16 @@ interface AmbientCaptureBarProps {
       durationSec?: number;
     }
   ) => void;
+  onJumpToMemory: (memoryId: string) => void;
   onNotify: (msg: string) => void;
 }
 
 export function AmbientCaptureBar({
   privacy,
+  memories,
+  commitments,
   onIngestTranscript,
+  onJumpToMemory,
   onNotify,
 }: AmbientCaptureBarProps) {
   const [isListening, setIsListening] = useState(false);
@@ -65,6 +72,16 @@ export function AmbientCaptureBar({
   const rafRef = useRef<number | null>(null);
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const listeningFlagRef = useRef(false);
+
+  // LIVE DÉJÀ VU RESONANCE: matches either live speech OR text being typed in Capture sheet!
+  const activeDraftText = showCaptureModal
+    ? `${noteTitle} ${noteBody}`.trim()
+    : `${liveBuffer} ${interimText}`.trim();
+
+  const dejaVu = useMemo(
+    () => findDejaVuResonance(activeDraftText, memories, commitments),
+    [activeDraftText, memories, commitments]
+  );
 
   useEffect(() => {
     if (!isListening || isPausedPrivacy) return;
@@ -207,12 +224,12 @@ export function AmbientCaptureBar({
         };
         recognitionRef.current = rec;
         rec.start();
-        onNotify('Recall is listening locally — on-device VAD & transcription active.');
+        onNotify('Listening privately on your device.');
       } else {
-        onNotify('Microphone VAD active. Use Capture to type or simulate a conversation.');
+        onNotify('Microphone ready. Tap Capture to type or simulate a conversation.');
       }
     } catch {
-      onNotify('Microphone access unavailable — opening Quick Capture & Simulator.');
+      onNotify('Microphone unavailable here — opening Capture & Simulations.');
       setShowCaptureModal(true);
     }
   };
@@ -255,11 +272,7 @@ export function AmbientCaptureBar({
     if (!isPausedPrivacy && isListening) stopListening(false);
     const next = !isPausedPrivacy;
     setIsPausedPrivacy(next);
-    onNotify(
-      next
-        ? 'Privacy Pause on — microphone disconnected.'
-        : 'Privacy Pause off — ready when you are.'
-    );
+    onNotify(next ? 'Paused — microphone off.' : 'Ready to listen when you are.');
   };
 
   return (
@@ -318,9 +331,7 @@ export function AmbientCaptureBar({
         {(liveBuffer || interimText) && (
           <div className="live-transcript-banner">
             <div style={{ fontSize: 13.8, flex: 1 }}>
-              <span style={{ color: 'var(--sys-red)', fontWeight: 700, marginRight: 8 }}>
-                LIVE
-              </span>
+              <span style={{ color: 'var(--sys-red)', fontWeight: 700, marginRight: 8 }}>LIVE</span>
               {liveBuffer}{' '}
               <span style={{ color: 'var(--label-tertiary)' }}>{interimText}</span>
             </div>
@@ -330,6 +341,32 @@ export function AmbientCaptureBar({
               onClick={() => stopListening(true)}
             >
               Save
+            </button>
+          </div>
+        )}
+
+        {/* Whisper Déjà Vu Resonance Pill while listening live */}
+        {!showCaptureModal && dejaVu && (
+          <div
+            className="live-transcript-banner"
+            style={{
+              borderColor: 'var(--sys-blue-soft)',
+              background: 'var(--glass-bg-strong)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 9, fontSize: 13.5, flex: 1 }}>
+              <Sparkles size={15} style={{ color: 'var(--sys-blue)', flexShrink: 0 }} />
+              <span>
+                <strong style={{ color: 'var(--sys-blue)' }}>Déjà Vu · </strong>
+                {dejaVu.reason}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn btn-sm btn-tinted"
+              onClick={() => onJumpToMemory(dejaVu.memory.id)}
+            >
+              Recall <ArrowUpRight size={13} />
             </button>
           </div>
         )}
@@ -348,7 +385,7 @@ export function AmbientCaptureBar({
           <div className="sheet-card">
             <div className="section-header" style={{ marginBottom: 10 }}>
               <h2 className="title-2" style={{ margin: 0 }}>
-                Add to Your Knowledge Graph
+                Add to Your Memory
               </h2>
               <button
                 type="button"
@@ -374,20 +411,50 @@ export function AmbientCaptureBar({
                 className={`segmented-btn ${captureMode === 'unspoken' ? 'active' : ''}`}
                 onClick={() => setCaptureMode('unspoken')}
               >
-                Unspoken Thought / Reflection
+                Unspoken Thought
               </button>
             </div>
 
-            <p style={{ fontSize: 13.8, color: 'var(--label-secondary)', marginTop: 0 }}>
-              {captureMode === 'unspoken'
-                ? 'Ambient audio cannot hear inner thoughts, private convictions, or ambitions. Log them voluntarily here to weave them into your life graph.'
-                : 'Transcripts are redacted, summarized, linked to people & themes, and encrypted locally.'}
-            </p>
+            {/* Live Déjà Vu Whisper inside Capture Sheet */}
+            {dejaVu && (
+              <div
+                id="deja-vu-whisper"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 10,
+                  padding: '10px 14px',
+                  borderRadius: 14,
+                  background: 'var(--sys-blue-soft)',
+                  marginBottom: 14,
+                  fontSize: 13.2,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Sparkles size={15} style={{ color: 'var(--sys-blue)', flexShrink: 0 }} />
+                  <span>
+                    <strong style={{ color: 'var(--sys-blue)' }}>Déjà Vu:</strong> {dejaVu.reason}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-sm"
+                  style={{ minHeight: 28, padding: '0 10px' }}
+                  onClick={() => {
+                    setShowCaptureModal(false);
+                    onJumpToMemory(dejaVu.memory.id);
+                  }}
+                >
+                  Open
+                </button>
+              </div>
+            )}
 
             {captureMode === 'conversation' && (
-              <div style={{ marginBottom: 16 }}>
-                <span className="field-label">Quick Simulations</span>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 7 }}>
+              <div style={{ marginBottom: 14 }}>
+                <span className="field-label">Or Try a Sample Conversation</span>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {SIMULATED_CONVERSATIONS.map((sim) => (
                     <button
                       key={sim.label}
@@ -405,7 +472,7 @@ export function AmbientCaptureBar({
             )}
 
             <form onSubmit={handleManualSubmit}>
-              <div style={{ marginBottom: 12 }}>
+              <div style={{ marginBottom: 11 }}>
                 <label className="field-label" htmlFor="capture-title-input">
                   Title (optional)
                 </label>
@@ -414,17 +481,17 @@ export function AmbientCaptureBar({
                   className="input"
                   placeholder={
                     captureMode === 'unspoken'
-                      ? 'A belief shift, quiet realization, or 5-year ambition…'
-                      : 'Design review, walk idea, call notes…'
+                      ? 'A private thought, belief shift, or goal…'
+                      : 'Call notes, coffee chat, walk idea…'
                   }
                   value={noteTitle}
                   onChange={(e) => setNoteTitle(e.target.value)}
                 />
               </div>
 
-              <div style={{ marginBottom: 18 }}>
+              <div style={{ marginBottom: 16 }}>
                 <label className="field-label" htmlFor="capture-body-input">
-                  {captureMode === 'unspoken' ? 'Unspoken Thought / Feeling' : 'Transcript or Note'}
+                  {captureMode === 'unspoken' ? 'What’s on your mind?' : 'Conversation or Note'}
                 </label>
                 <textarea
                   id="capture-body-input"
@@ -432,8 +499,8 @@ export function AmbientCaptureBar({
                   rows={4}
                   placeholder={
                     captureMode === 'unspoken'
-                      ? 'Write what is on your mind today — feelings, changing beliefs, ambitions, or unspoken observations…'
-                      : 'Write or paste a conversation… Include "I will…" to auto-extract commitments, or an email/PIN to test PII redaction.'
+                      ? 'Tip: Try typing about "deep work", "Chidi", or "voice CRM" to trigger Live Déjà Vu resonance…'
+                      : 'Tip: Mention "Amara", "API pricing", or "Chidi" to watch Live Déjà Vu whisper past context automatically…'
                   }
                   value={noteBody}
                   onChange={(e) => setNoteBody(e.target.value)}
@@ -450,7 +517,7 @@ export function AmbientCaptureBar({
                   Cancel
                 </button>
                 <button id="submit-capture-btn" type="submit" className="btn btn-primary">
-                  {captureMode === 'unspoken' ? 'Save Reflection' : 'Save to Vault'}
+                  {captureMode === 'unspoken' ? 'Save Thought' : 'Save Memory'}
                 </button>
               </div>
             </form>

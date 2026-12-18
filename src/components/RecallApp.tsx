@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Activity,
   Lock,
@@ -13,10 +13,12 @@ import {
   SunMedium,
 } from 'lucide-react';
 import { processTranscriptLocally } from '@/lib/intelligence';
+import { createInitialCapsules } from '@/lib/signatureFeatures';
 import { loadVault, resetVaultToEmpty, saveVault, VaultMeta } from '@/lib/vault';
 import {
   CommitmentItem,
   ConnectorState,
+  DecisionCapsule,
   MemoryEntry,
   PrivacySettings,
   VaultState,
@@ -25,7 +27,9 @@ import { AmbientCaptureBar } from './AmbientCaptureBar';
 import { AccountInfo, AppsAndBillingView } from './AppsAndBillingView';
 import { GraphView } from './GraphView';
 import { MyDataView } from './MyDataView';
+import { PeopleBriefSheet } from './PeopleBriefSheet';
 import { ReflectView } from './ReflectView';
+import { ShareMomentSheet } from './ShareMomentSheet';
 import { TodayView } from './TodayView';
 
 type ViewId = 'today' | 'graph' | 'data' | 'ask' | 'hub';
@@ -40,10 +44,16 @@ export function RecallApp() {
   const [unlockError, setUnlockError] = useState('');
 
   const [activeView, setActiveView] = useState<ViewId>('today');
+  const [dataSection, setDataSection] = useState<'tracking' | 'capsules' | 'mirror' | 'archive'>(
+    'tracking'
+  );
   const [hubInitialTab, setHubInitialTab] = useState<'apps' | 'pro' | 'security' | 'advanced'>(
     'apps'
   );
   const [focusedMemoryId, setFocusedMemoryId] = useState<string | null>(null);
+  const [briefPerson, setBriefPerson] = useState<string | null>(null);
+  const [sharingMemory, setSharingMemory] = useState<MemoryEntry | null>(null);
+
   const [theme, setTheme] = useState<'light' | 'dark'>(() => {
     if (typeof window !== 'undefined') {
       const saved = window.localStorage.getItem('recall_theme');
@@ -73,7 +83,6 @@ export function RecallApp() {
     document.documentElement.setAttribute('data-theme', theme);
   }, [theme]);
 
-  // Load current authenticated user session if present
   useEffect(() => {
     fetch('/api/auth')
       .then((r) => r.json())
@@ -109,6 +118,13 @@ export function RecallApp() {
       mounted = false;
     };
   }, [notify]);
+
+  const capsules = useMemo<DecisionCapsule[]>(() => {
+    if (!vault) return [];
+    return vault.capsules && vault.capsules.length > 0
+      ? vault.capsules
+      : createInitialCapsules(vault.updatedAt.slice(0, 10));
+  }, [vault]);
 
   const persistVault = useCallback(
     async (nextState: VaultState, passOverride?: string) => {
@@ -159,7 +175,6 @@ export function RecallApp() {
       };
       await persistVault(next);
 
-      // Log structured tracking event silently
       fetch('/api/tracking', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -196,13 +211,14 @@ export function RecallApp() {
   );
 
   const handleAddCommitment = useCallback(
-    async (text: string, dueLabel?: string) => {
+    async (text: string, dueLabel?: string, sourceMemoryId?: string) => {
       if (!vault) return;
       const item: CommitmentItem = {
         id: `com-${Date.now()}`,
         text,
         completed: false,
         dueLabel,
+        sourceMemoryId,
         createdAt: new Date().toISOString(),
         syncedTo: [],
       };
@@ -210,6 +226,56 @@ export function RecallApp() {
       notify('Added to promises.');
     },
     [vault, persistVault, notify]
+  );
+
+  const handleReviewCapsule = useCallback(
+    async (
+      id: string,
+      outcome: 'worked' | 'mixed' | 'changed_mind',
+      reflectionNote: string
+    ) => {
+      if (!vault) return;
+      const updatedCapsules = capsules.map((c) =>
+        c.id === id
+          ? { ...c, status: 'reviewed' as const, actualOutcome: outcome, reflectionNote }
+          : c
+      );
+      await persistVault({ ...vault, capsules: updatedCapsules });
+      notify('Decision outcome logged to your life track record.');
+    },
+    [vault, capsules, persistVault, notify]
+  );
+
+  const handleAddCapsule = useCallback(
+    async (title: string, expectedOutcome: string, horizonDays: 30 | 90 | 365) => {
+      if (!vault) return;
+      const today = new Date().toISOString().slice(0, 10);
+      const unlockAt = new Date(Date.now() + horizonDays * 86400_000).toISOString().slice(0, 10);
+      const newCap: DecisionCapsule = {
+        id: `cap-${Date.now()}`,
+        title,
+        decisionText: title,
+        expectedOutcome,
+        sealedAt: today,
+        unlockAt,
+        horizonDays,
+        status: 'sealed',
+      };
+      await persistVault({ ...vault, capsules: [newCap, ...capsules] });
+      notify(`Time Capsule sealed — Recall will resurface it in ${horizonDays} days.`);
+    },
+    [vault, capsules, persistVault, notify]
+  );
+
+  const handleReviveGhostIdea = useCallback(
+    async (idea: MemoryEntry) => {
+      await handleAddCommitment(
+        `Revisit idea: ${idea.title.includes('—') ? idea.title.split('—').slice(1).join('—').trim() : idea.title}`,
+        'Revived from Ghost Ideas',
+        idea.id
+      );
+    },
+    [handleAddCommitment]
   );
 
   const handleDeleteMemory = useCallback(
@@ -288,6 +354,14 @@ export function RecallApp() {
     }
   }, []);
 
+  const openDataSection = useCallback(
+    (tab: 'tracking' | 'capsules' | 'mirror' | 'archive' = 'tracking') => {
+      setDataSection(tab);
+      navigateTo('data');
+    },
+    [navigateTo]
+  );
+
   const openHub = useCallback(
     (initial: 'apps' | 'pro' | 'security' | 'advanced') => {
       setHubInitialTab(initial);
@@ -296,8 +370,9 @@ export function RecallApp() {
     [navigateTo]
   );
 
-  const jumpToMemory = (memoryId: string) => {
-    setFocusedMemoryId(memoryId);
+  const jumpToMemory = (memoryId?: string) => {
+    setFocusedMemoryId(memoryId ?? null);
+    setDataSection('archive');
     navigateTo('data');
   };
 
@@ -360,7 +435,6 @@ export function RecallApp() {
     );
   }
 
-  // Ultra-clean 5-item consumer navigation (zero technical clutter)
   const navItems: Array<{
     id: ViewId;
     label: string;
@@ -404,7 +478,6 @@ export function RecallApp() {
 
   return (
     <div className="apple-shell">
-      {/* Ultra-Clean Frosted Glass Sidebar */}
       <aside className="apple-sidebar" aria-label="Main navigation">
         <div>
           <div className="brand-lockup">
@@ -474,11 +547,13 @@ export function RecallApp() {
         </div>
       </aside>
 
-      {/* Main Content Workspace */}
       <div className="apple-main">
         <AmbientCaptureBar
           privacy={vault.privacy}
+          memories={vault.memories}
+          commitments={vault.commitments}
           onIngestTranscript={handleIngestTranscript}
+          onJumpToMemory={jumpToMemory}
           onNotify={notify}
         />
 
@@ -487,15 +562,15 @@ export function RecallApp() {
             <TodayView
               memories={vault.memories}
               commitments={vault.commitments}
+              capsules={capsules}
               onToggleCommitment={handleToggleCommitment}
               onAddCommitment={handleAddCommitment}
+              onOpenPersonBrief={setBriefPerson}
+              onShareMemory={setSharingMemory}
               onOpenGraph={() => navigateTo('graph')}
-              onOpenData={() => navigateTo('data')}
+              onOpenData={openDataSection}
               onOpenApps={() => openHub('apps')}
-              onOpenVault={(memId) => {
-                if (memId) setFocusedMemoryId(memId);
-                navigateTo('data');
-              }}
+              onOpenVault={jumpToMemory}
               onNotify={notify}
             />
           )}
@@ -506,10 +581,18 @@ export function RecallApp() {
 
           {activeView === 'data' && (
             <MyDataView
+              key={`${dataSection}-${focusedMemoryId ?? ''}`}
               vault={vault}
+              capsules={capsules}
+              initialSection={dataSection}
               focusedMemoryId={focusedMemoryId}
               onClearFocus={() => setFocusedMemoryId(null)}
               onDeleteMemory={handleDeleteMemory}
+              onReviewCapsule={handleReviewCapsule}
+              onAddCapsule={handleAddCapsule}
+              onReviveGhostIdea={handleReviveGhostIdea}
+              onOpenPersonBrief={setBriefPerson}
+              onShareMemory={setSharingMemory}
               onOpenGraph={() => navigateTo('graph')}
               onOpenApps={() => openHub('apps')}
               onNotify={notify}
@@ -549,7 +632,6 @@ export function RecallApp() {
         </main>
       </div>
 
-      {/* Floating Liquid Glass Mobile Tab Bar */}
       <nav className="mobile-glass-bar" aria-label="Mobile navigation">
         {navItems.map((item) => (
           <button
@@ -563,6 +645,29 @@ export function RecallApp() {
           </button>
         ))}
       </nav>
+
+      {/* Pre-Meeting People Brief Frosted Sheet */}
+      {briefPerson && (
+        <PeopleBriefSheet
+          personName={briefPerson}
+          memories={vault.memories}
+          commitments={vault.commitments}
+          onClose={() => setBriefPerson(null)}
+          onToggleCommitment={handleToggleCommitment}
+          onOpenMemory={jumpToMemory}
+        />
+      )}
+
+      {/* Mutual-Consent Shared Moment Sheet */}
+      {sharingMemory && (
+        <ShareMomentSheet
+          memory={sharingMemory}
+          commitments={vault.commitments}
+          sharedBy={account?.name || 'Recall Member'}
+          onClose={() => setSharingMemory(null)}
+          onNotify={notify}
+        />
+      )}
 
       {toast && (
         <div className="apple-toast" role="status" aria-live="polite">

@@ -101,9 +101,24 @@ export interface ConnectorState {
   };
 }
 
+export interface DecisionCapsule {
+  id: string;
+  title: string;
+  decisionText: string;
+  expectedOutcome: string;
+  sealedAt: string; // YYYY-MM-DD
+  unlockAt: string; // YYYY-MM-DD
+  horizonDays: 30 | 90 | 365;
+  status: 'sealed' | 'ready' | 'reviewed';
+  actualOutcome?: 'worked' | 'mixed' | 'changed_mind';
+  reflectionNote?: string;
+  sourceMemoryId?: string;
+}
+
 export interface VaultState {
   memories: MemoryEntry[];
   commitments: CommitmentItem[];
+  capsules?: DecisionCapsule[];
   privacy: PrivacySettings;
   connectors: ConnectorState;
   createdAt: string;

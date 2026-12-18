@@ -7,10 +7,12 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
+  Clock,
   Copy,
   Layers,
   Network,
   Plus,
+  Share2,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react';
@@ -19,16 +21,19 @@ import {
   formatForGoogleKeep,
   generateObsidianDailyNote,
 } from '@/lib/connectors';
-import { buildKnowledgeGraph } from '@/lib/graph';
-import { CommitmentItem, MemoryEntry } from '@/types/memory';
+import { buildKnowledgeGraph, computePersonalEvolution } from '@/lib/graph';
+import { CommitmentItem, DecisionCapsule, MemoryEntry } from '@/types/memory';
 
 interface TodayViewProps {
   memories: MemoryEntry[];
   commitments: CommitmentItem[];
+  capsules: DecisionCapsule[];
   onToggleCommitment: (id: string) => void;
   onAddCommitment: (text: string, dueLabel?: string) => void;
+  onOpenPersonBrief: (name: string) => void;
+  onShareMemory: (memory: MemoryEntry) => void;
   onOpenGraph: () => void;
-  onOpenData: () => void;
+  onOpenData: (tab?: 'tracking' | 'capsules' | 'mirror' | 'archive') => void;
   onOpenApps: () => void;
   onOpenVault: (focusMemoryId?: string) => void;
   onNotify: (msg: string) => void;
@@ -37,8 +42,11 @@ interface TodayViewProps {
 export function TodayView({
   memories,
   commitments,
+  capsules,
   onToggleCommitment,
   onAddCommitment,
+  onOpenPersonBrief,
+  onShareMemory,
   onOpenGraph,
   onOpenData,
   onOpenApps,
@@ -79,6 +87,15 @@ export function TodayView({
   );
 
   const graphStats = useMemo(() => buildKnowledgeGraph(memories), [memories]);
+  const people = useMemo(
+    () => computePersonalEvolution(memories, commitments).peopleNetwork,
+    [memories, commitments]
+  );
+
+  const readyCapsule = useMemo(
+    () => capsules.find((c) => c.status === 'ready'),
+    [capsules]
+  );
 
   const totalHours = useMemo(() => {
     const secs = memories.reduce((sum, m) => sum + (m.durationSec || 0), 0);
@@ -104,7 +121,9 @@ export function TodayView({
   };
 
   const copyForObsidian = async () => {
-    await navigator.clipboard.writeText(generateObsidianDailyNote(todayKey, memories, commitments, true));
+    await navigator.clipboard.writeText(
+      generateObsidianDailyNote(todayKey, memories, commitments, true)
+    );
     onNotify('Daily note copied for Obsidian.');
   };
 
@@ -152,13 +171,12 @@ export function TodayView({
           </div>
         </div>
 
-        {/* 3 Strongest Selling Points — Interactive & Human */}
         <div className="hero-metrics-grid">
           <button
             type="button"
             className="metric-tile"
             style={{ textAlign: 'left', border: '1px solid transparent', cursor: 'pointer' }}
-            onClick={onOpenData}
+            onClick={() => onOpenData('tracking')}
           >
             <div
               style={{
@@ -229,7 +247,108 @@ export function TodayView({
             <div className="metric-sub">Syncs to Obsidian, Keep, Notion & AI</div>
           </button>
         </div>
+
+        {/* Pre-Meeting People Briefs Strip */}
+        {people.length > 0 && (
+          <div
+            style={{
+              marginTop: 18,
+              paddingTop: 16,
+              borderTop: '1px solid var(--separator)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: 10,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--label-secondary)' }}>
+              Quick People Briefs:
+            </span>
+            {people.map((p) => (
+              <button
+                key={p.name}
+                id={`person-brief-chip-${p.name.toLowerCase()}`}
+                type="button"
+                className="btn btn-sm"
+                style={{ minHeight: 32, padding: '0 12px' }}
+                onClick={() => onOpenPersonBrief(p.name)}
+              >
+                <span
+                  style={{
+                    width: 18,
+                    height: 18,
+                    borderRadius: '50%',
+                    background: 'var(--sys-blue-soft)',
+                    color: 'var(--sys-blue)',
+                    fontSize: 10.5,
+                    fontWeight: 700,
+                    display: 'grid',
+                    placeItems: 'center',
+                  }}
+                >
+                  {p.name[0]}
+                </span>
+                {p.name}
+                {p.openCommitments > 0 && (
+                  <span style={{ color: 'var(--sys-blue)', fontSize: 11.5 }}>
+                    · {p.openCommitments}
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
       </section>
+
+      {/* Decision Time Capsule Ready Banner */}
+      {readyCapsule && (
+        <section
+          className="apple-card"
+          style={{
+            marginBottom: 20,
+            padding: '16px 22px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 14,
+            flexWrap: 'wrap',
+            borderColor: 'color-mix(in srgb, var(--sys-orange) 35%, transparent)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: 12,
+                background: 'var(--sys-orange-soft)',
+                color: 'var(--sys-orange-text)',
+                display: 'grid',
+                placeItems: 'center',
+                flexShrink: 0,
+              }}
+            >
+              <Clock size={18} />
+            </div>
+            <div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--sys-orange-text)' }}>
+                DECISION TIME CAPSULE READY TO UNSEAL
+              </div>
+              <div style={{ fontWeight: 650, fontSize: 15 }}>
+                “{readyCapsule.title}” — Did this decision play out the way you hoped?
+              </div>
+            </div>
+          </div>
+          <button
+            id="unseal-capsule-banner-btn"
+            type="button"
+            className="btn btn-sm btn-primary"
+            onClick={() => onOpenData('capsules')}
+          >
+            Review Outcome
+          </button>
+        </section>
+      )}
 
       {showEveningRecap && (
         <section className="apple-card" style={{ marginBottom: 20 }}>
@@ -292,9 +411,25 @@ export function TodayView({
                     <p className="moment-summary">{m.summary}</p>
 
                     <div className="moment-footer">
-                      {m.speakers.length > 0 && (
-                        <span className="meta-chip">{m.speakers.join(' · ')}</span>
+                      {m.speakers.map((sp) =>
+                        sp.toLowerCase() === 'you' ? (
+                          <span key={sp} className="meta-chip">
+                            {sp}
+                          </span>
+                        ) : (
+                          <button
+                            key={sp}
+                            type="button"
+                            className="meta-chip"
+                            style={{ color: 'var(--sys-blue)', fontWeight: 600 }}
+                            onClick={() => onOpenPersonBrief(sp)}
+                            title={`Open pre-meeting brief for ${sp}`}
+                          >
+                            {sp}
+                          </button>
+                        )
                       )}
+
                       {m.redactions.length > 0 && (
                         <span
                           className="meta-chip"
@@ -311,22 +446,33 @@ export function TodayView({
                         </span>
                       )}
 
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ marginLeft: 'auto', minHeight: 28, padding: '0 8px' }}
-                        onClick={() => toggleExpand(m.id)}
-                      >
-                        {isExpanded ? (
-                          <>
-                            Less <ChevronUp size={14} />
-                          </>
-                        ) : (
-                          <>
-                            Details <ChevronDown size={14} />
-                          </>
-                        )}
-                      </button>
+                      <div style={{ marginLeft: 'auto', display: 'inline-flex', gap: 4 }}>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ minHeight: 28, padding: '0 8px' }}
+                          onClick={() => onShareMemory(m)}
+                          title="Share mutual takeaway card"
+                        >
+                          <Share2 size={13} /> Share
+                        </button>
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ minHeight: 28, padding: '0 8px' }}
+                          onClick={() => toggleExpand(m.id)}
+                        >
+                          {isExpanded ? (
+                            <>
+                              Less <ChevronUp size={14} />
+                            </>
+                          ) : (
+                            <>
+                              Details <ChevronDown size={14} />
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
 
                     {isExpanded && (
